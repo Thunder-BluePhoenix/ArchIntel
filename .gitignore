@@ -1,31 +1,52 @@
-# Python
+# ───────────────────────── Secrets — NEVER commit ─────────────────────────
+# Real env files (only .env.example, with empty values, is tracked).
+.env
+.env.*
+!.env.example
+# Common secret/key file patterns.
+*.key
+*.pem
+*.p12
+*.pfx
+secrets.*
+*.secret
+*_secret*
+credentials.json
+service-account*.json
+.archintel-secrets/
+
+# ───────────────────────────── Python ─────────────────────────────
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+env/
 *.egg-info/
+.eggs/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .report.json
 .coverage
+coverage.xml
 htmlcov/
 
-# ArchIntel local state (embedded Chroma, SQLite stores, cloned repos)
+# ── ArchIntel local state (embedded Chroma, SQLite stores, cloned repos) ──
 .archintel/
 
-# Env / secrets
-.env
-.env.local
-
-# Node / web / extension
+# ───────────────────── Node / web / extension ─────────────────────
 node_modules/
 web/.next/
+web/out/
 extension/dist/
 dist/
 build/
+*.tsbuildinfo
 
-# OS / editor
+# ─────────────────────────── OS / editor ───────────────────────────
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
+*.swp
+*~
