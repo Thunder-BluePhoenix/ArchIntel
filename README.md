@@ -44,6 +44,37 @@ These deepen or extend specific subsystems; read after the core suite (1–10).
 | 21 | [Chunking Quality Metrics](docs/21-chunking-quality-metrics.md) | Chunk/resolver metrics, thresholds & warnings, tuning, link into eval | 1/3 |
 | 22 | [SynapseOS Memory Module](docs/22-synapseos-memory-module.md) | `CodebaseMemoryProvider` contract, StructuredRecall, check-before-write, episodic memory, provider handoff, local-first | 8 |
 
+### Developer guides (docs 23–27)
+
+Operational and contributor-facing guides.
+
+| # | Document | What it covers |
+|---|----------|----------------|
+| 23 | [Getting Started](docs/23-getting-started.md) | Prerequisites, 10-min setup, first index, per-interface dev loops, test suite, common issues, make targets, env-var reference |
+| 24 | [Contributing & Extension Guide](docs/24-contributing.md) | Adding chunkers/gap detectors/providers/endpoints, code standards, layering rule, commit/PR conventions, tracker upkeep |
+| 25 | [Prompt Library](docs/25-prompt-library.md) | Full text + rationale + failure modes of every prompt (system, chat, gap-explain, graph-narrate, intent, check-before-write); versioning & changelog |
+| 26 | [Failure Modes & Recovery](docs/26-failure-modes.md) | Ingestion/query/storage/extension failures, defensive patterns, degraded modes, monitoring, recovery runbooks |
+| 27 | [Performance Targets](docs/27-performance.md) | Indexing throughput + query latency targets, bottlenecks, benchmark scripts, regression policy, scale-out path |
+
+> Tooling: [`scripts/tracker.py`](scripts/tracker.py) auto-refreshes the live-metrics block of the [Phase Tracker](docs/10-phase-tracker.md) from real project state (`make tracker`).
+
+## Quick Start
+
+New here? Go straight to **[docs/23 — Getting Started](docs/23-getting-started.md)**. The 10-minute path:
+
+```bash
+git clone https://github.com/<your-org>/ArchIntel.git && cd ArchIntel
+cp .env.example .env                 # set ANTHROPIC_API_KEY (the only Phase 0 requirement)
+make setup                           # uv sync + pnpm install
+docker compose up -d                 # backend (8000) + ChromaDB (8001)
+curl -s localhost:8000/api/v1/healthz   # expect {"status":"ok",...}
+uv pip install -e cli/               # then:
+archintel index https://github.com/pallets/flask
+archintel chat flask "How does request routing work?"
+```
+
+Full prerequisites, per-interface dev loops, and troubleshooting are in [docs/23](docs/23-getting-started.md).
+
 ## Interfaces
 
 - **Web app** — Next.js frontend + FastAPI backend. Primary experience.
@@ -56,6 +87,10 @@ These deepen or extend specific subsystems; read after the core suite (1–10).
 - **LLM:** Multi-provider, abstracted behind a provider interface — Claude (primary) → Gemini (fallback) → Ollama (local/offline).
 - **Parsing:** Python `ast` for Python; `tree-sitter` for JS/TS (and future languages).
 
+## Contributing
+
+ArchIntel is built around three protocol-based extension points — **language chunkers**, **gap detectors**, and **LLM/embedding providers** — that you can add without touching the engine, plus the **layering rule** that keeps `core/` framework-free. Step-by-step guides, code standards, and PR conventions are in **[docs/24 — Contributing & Extension Guide](docs/24-contributing.md)**.
+
 ## Status
 
-📄 **Documentation phase.** Implementation begins at [Phase 0](docs/07-phase-plan.md#phase-0).
+📄 **Documentation phase.** Implementation begins at [Phase 0](docs/07-phase-plan.md#phase-0). Documentation now spans **27 docs** (01–27) plus the tracker tooling (`scripts/tracker.py`).
