@@ -1,0 +1,45 @@
+"""Canonical Pydantic data layer (docs/04). Phase 0 subset.
+
+Graph/gap fields exist on the models with empty defaults so later phases can populate
+them without a schema change.
+"""
+
+from archintel.core.models.chat import (
+    ChatMessage,
+    ChatRequest,
+    ChatResponse,
+    Citation,
+)
+from archintel.core.models.chunk import Chunk, ChunkType, Language
+from archintel.core.models.provider import (
+    Completion,
+    CompletionChunk,
+    EmbeddingResult,
+    ProviderCapabilities,
+)
+from archintel.core.models.repo import (
+    IndexRequest,
+    IndexResponse,
+    RepoRecord,
+    RepoState,
+    RepoStatus,
+)
+
+__all__ = [
+    "ChatMessage",
+    "ChatRequest",
+    "ChatResponse",
+    "Citation",
+    "Chunk",
+    "ChunkType",
+    "Language",
+    "Completion",
+    "CompletionChunk",
+    "EmbeddingResult",
+    "ProviderCapabilities",
+    "IndexRequest",
+    "IndexResponse",
+    "RepoRecord",
+    "RepoState",
+    "RepoStatus",
+]

@@ -1,0 +1,60 @@
+"""Chunk model + enums (docs/04 §4.1–4.2). Phase 0 populates the core fields; graph
+fields (calls_out/called_by/has_test) default empty until Phase 3."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class Language(str, Enum):
+    PYTHON = "python"
+    JAVASCRIPT = "javascript"
+    TYPESCRIPT = "typescript"
+    TSX = "tsx"
+    JSX = "jsx"
+    MARKDOWN = "markdown"
+    OTHER = "other"
+
+
+class ChunkType(str, Enum):
+    MODULE = "module"
+    CLASS = "class"
+    FUNCTION = "function"
+    METHOD = "method"
+    TEST = "test"
+    DOC = "doc"
+
+
+class Chunk(BaseModel):
+    """The unit of indexing (docs/04 §4.2)."""
+
+    chunk_id: str
+    repo_id: str
+
+    type: ChunkType
+    name: str
+    file: str
+    language: Language
+    code: str
+    docstring: str | None = None
+    imports: list[str] = Field(default_factory=list)
+    decorators: list[str] = Field(default_factory=list)
+    calls_out: list[str] = Field(default_factory=list)
+    called_by: list[str] = Field(default_factory=list)
+    has_test: bool = False
+    last_modified_commit: str | None = None
+
+    symbol_path: str
+    signature: str | None = None
+    parent_symbol: str | None = None
+    start_line: int
+    end_line: int
+    is_exported: bool = False
+    is_entrypoint: bool = False
+    external_calls: list[str] = Field(default_factory=list)
+    content_hash: str
+    last_modified_ts: int | None = None
+    embedding_model: str | None = None
+    chunk_version: int = 1

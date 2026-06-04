@@ -1,0 +1,71 @@
+"""Repo / index models (docs/04 §4.5)."""
+
+from __future__ import annotations
+
+from enum import Enum
+
+from pydantic import BaseModel, Field
+
+
+class RepoState(str, Enum):
+    QUEUED = "queued"
+    CLONING = "cloning"
+    PARSING = "parsing"
+    CHUNKING = "chunking"
+    GRAPHING = "graphing"       # Phase 3+
+    EMBEDDING = "embedding"
+    DETECTING_GAPS = "detecting_gaps"  # Phase 3+
+    READY = "ready"
+    FAILED = "failed"
+
+
+# Ordered progress fractions for the Phase 0 state machine (graphing/gaps skipped).
+STATE_PROGRESS: dict[RepoState, float] = {
+    RepoState.QUEUED: 0.0,
+    RepoState.CLONING: 0.1,
+    RepoState.PARSING: 0.25,
+    RepoState.CHUNKING: 0.4,
+    RepoState.EMBEDDING: 0.6,
+    RepoState.READY: 1.0,
+    RepoState.FAILED: 1.0,
+}
+
+
+class IndexRequest(BaseModel):
+    repo_url: str
+    ref: str | None = None
+    include_globs: list[str] = Field(default_factory=list)
+    exclude_globs: list[str] = Field(default_factory=list)
+    embedding_model: str | None = None
+    force_reindex: bool = False
+
+
+class IndexResponse(BaseModel):
+    repo_id: str
+    state: RepoState
+    job_id: str
+    poll_url: str
+
+
+class RepoRecord(BaseModel):
+    repo_id: str
+    repo_url: str
+    owner: str
+    name: str
+    ref: str
+    commit_sha: str | None = None
+    state: RepoState = RepoState.QUEUED
+    embedding_model: str
+    chunk_count: int = 0
+    languages: dict[str, int] = Field(default_factory=dict)
+    indexed_at: int | None = None
+    error: str | None = None
+
+
+class RepoStatus(BaseModel):
+    repo_id: str
+    state: RepoState
+    progress: float = 0.0
+    step_detail: str | None = None
+    chunk_count: int = 0
+    error: str | None = None

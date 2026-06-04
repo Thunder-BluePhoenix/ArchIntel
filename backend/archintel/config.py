@@ -1,0 +1,64 @@
+"""Application configuration (env-driven Pydantic Settings).
+
+Every key here must have a matching entry in `.env.example` (docs/23 §23.8) — the
+cross-cutting checklist (`.env.example matches config.py`) depends on it.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration, loaded from environment / .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    # ── LLM ──
+    anthropic_api_key: str = ""
+    llm_provider: str = "claude"
+    claude_model: str = "claude-opus-4-8"
+    # Groq (OpenAI-compatible) — added for testing/dev (no Anthropic key required).
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+
+    # ── Embeddings ──
+    embedding_provider: str = "local"
+    embedding_model: str = "hash-bow-512"
+    embedding_dim: int = 512
+
+    # ── Ports ──
+    backend_port: int = 8000
+    web_port: int = 3000
+    chroma_port: int = 8001
+
+    # ── Local state ──
+    chroma_persist_dir: str = "./.archintel/chroma"
+    sqlite_path: str = "./.archintel/archintel.db"
+    repo_cache_dir: str = "./.archintel/repos"
+
+    # ── Ingestion limits ──
+    max_files_per_repo: int = 20_000
+    max_repo_bytes: int = 524_288_000
+    max_file_bytes: int = 1_048_576
+    chunk_window_lines: int = 50
+    clone_timeout_s: int = 300
+
+    # ── GitHub ──
+    github_token: str = ""
+
+    # ── Retrieval ──
+    default_top_k: int = 12
+
+    # ── Logging ──
+    log_level: str = "info"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance (one per process)."""
+    return Settings()

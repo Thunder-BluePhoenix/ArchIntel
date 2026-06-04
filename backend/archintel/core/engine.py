@@ -1,0 +1,128 @@
+"""ArchIntelEngine — the single object every client (API, CLI, SynapseOS) talks to.
+
+Framework-free (layering rule, docs/24 §6). Phase 0 exposes index / chat / status /
+list. It wires the providers, stores, ingestion pipeline, retriever, and chat
+orchestrator from a Settings object.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+
+from archintel.config import Settings
+from archintel.core.ingestion.cloner import Cloner
+from archintel.core.ingestion.discovery import Discovery
+from archintel.core.ingestion.pipeline import IngestionPipeline
+from archintel.core.models.chat import ChatRequest, ChatResponse
+from archintel.core.models.repo import RepoRecord, RepoStatus
+from archintel.core.providers.base import EmbeddingProvider, LLMProvider
+from archintel.core.providers.factory import build_embedder, build_llm
+from archintel.core.reasoning.chat import ChatOrchestrator
+from archintel.core.retrieval.retriever import Retriever
+from archintel.core.store.chroma import ChromaStore
+from archintel.core.store.registry import RepoRegistry
+
+
+class RepoNotFoundError(Exception):
+    """Raised when a repo_id is unknown to the registry."""
+
+
+class RepoNotReadyError(Exception):
+    """Raised when a repo exists but is not yet READY."""
+
+
+class ArchIntelEngine:
+    """Top-level façade over ingestion + retrieval + reasoning."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        llm: LLMProvider | None = None,
+        embedder: EmbeddingProvider | None = None,
+    ) -> None:
+        self.settings = settings
+        self.embedder = embedder or build_embedder(settings)
+        self.llm = llm or build_llm(settings)
+
+        self.registry = RepoRegistry(settings.sqlite_path)
+        self.chroma = ChromaStore(settings.chroma_persist_dir)
+        self._cloner = Cloner(
+            settings.repo_cache_dir, settings.github_token, settings.clone_timeout_s
+        )
+        self._discovery = Discovery(settings.max_files_per_repo, settings.max_file_bytes)
+        self.pipeline = IngestionPipeline(
+            registry=self.registry,
+            chroma=self.chroma,
+            embedder=self.embedder,
+            cloner=self._cloner,
+            discovery=self._discovery,
+            chunk_window_lines=settings.chunk_window_lines,
+        )
+        self._retriever = Retriever(self.chroma, self.embedder)
+        self._chat = ChatOrchestrator(self._retriever, self.llm)
+
+    # ── identity ──
+    def repo_id_for(self, repo_url: str, ref: str | None = None) -> str:
+        """Compute the deterministic repo_id for a URL (before indexing starts)."""
+        return self.pipeline.repo_id_for(repo_url, ref)
+
+    # ── indexing ──
+    def index(
+        self, repo_url: str, ref: str | None = None, force_reindex: bool = False
+    ) -> RepoRecord:
+        """Index a repo synchronously and return its final record.
+
+        If already READY for the same (url, embedder) and not force_reindex, returns the
+        existing record without re-work (idempotent reuse, exit criterion).
+        """
+        repo_id = self.repo_id_for(repo_url, ref)
+        existing = self.registry.get(repo_id)
+        if existing and existing.state.value == "ready" and not force_reindex:
+            return existing
+        return self.pipeline.run(repo_url, ref)
+
+    def status(self, repo_id: str) -> RepoStatus:
+        """Return live indexing status, or raise RepoNotFoundError."""
+        status = self.registry.get_status(repo_id)
+        if status is None:
+            raise RepoNotFoundError(repo_id)
+        return status
+
+    def list_indexed(self) -> list[RepoRecord]:
+        """List all registered repos."""
+        return self.registry.list_all()
+
+    # ── chat ──
+    def _require_ready(self, repo_id: str) -> RepoRecord:
+        record = self.registry.get(repo_id)
+        if record is None:
+            raise RepoNotFoundError(repo_id)
+        if record.state.value != "ready":
+            raise RepoNotReadyError(repo_id)
+        return record
+
+    def chat(self, req: ChatRequest) -> ChatResponse:
+        """Answer a question (non-streaming)."""
+        record = self._require_ready(req.repo_id)
+        return self._chat.answer(
+            req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
+        )
+
+    async def chat_stream(self, req: ChatRequest) -> AsyncIterator[tuple[str, object]]:
+        """Answer a question (streaming SSE events)."""
+        record = self._require_ready(req.repo_id)
+        async for event in self._chat.stream(
+            req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
+        ):
+            yield event
+
+    # ── health ──
+    def health(self) -> dict[str, str]:
+        """Reachability of stores + providers, for /healthz."""
+        return {
+            "chroma": "reachable" if self.chroma.ping() else "unreachable",
+            "registry": "reachable" if self.registry.ping() else "unreachable",
+            "llm_provider": self.llm.name,
+            "embedder": self.embedder.name,
+        }

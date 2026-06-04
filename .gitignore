@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.report.json
+.coverage
+htmlcov/
+
+# ArchIntel local state (embedded Chroma, SQLite stores, cloned repos)
+.archintel/
+
+# Env / secrets
+.env
+.env.local
+
+# Node / web / extension
+node_modules/
+web/.next/
+extension/dist/
+dist/
+build/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

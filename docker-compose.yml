@@ -1,0 +1,25 @@
+# Local stack for ArchIntel (docs/23-getting-started.md §23.2).
+# Phase 0 runs ChromaDB in embedded mode inside the backend by default, so the
+# chromadb service here is optional (server mode). `docker compose up -d` brings up
+# the backend; enable the standalone Chroma server by setting CHROMA_SERVER_MODE=1.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: archintel-backend
+    env_file: .env
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./.archintel:/app/.archintel
+    command: uvicorn archintel.main:app --host 0.0.0.0 --port 8000
+
+  chromadb:
+    image: chromadb/chroma:0.5.23
+    container_name: archintel-chromadb
+    profiles: ["server"]      # only started with: docker compose --profile server up -d
+    ports:
+      - "${CHROMA_PORT:-8001}:8000"
+    volumes:
+      - ./.archintel/chroma-server:/chroma/chroma

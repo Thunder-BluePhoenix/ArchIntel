@@ -1,0 +1,147 @@
+"""Ingestion pipeline orchestrator (docs/06 §6.1).
+
+Phase 0 path: resolve+register → clone → discover → chunk → embed → store → READY.
+Graphing and gap detection (Phase 3) are skipped. Each stage updates the registry so
+/repo-status reflects live progress. The pipeline is framework-free (layering rule).
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+
+import structlog
+
+from archintel.core.chunking.registry import default_chunkers, pick_chunker
+from archintel.core.ids import make_repo_id
+from archintel.core.ingestion.cloner import Cloner
+from archintel.core.ingestion.discovery import Discovery
+from archintel.core.models.chunk import Chunk
+from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
+from archintel.core.providers.base import EmbeddingProvider
+from archintel.core.store.chroma import ChromaStore
+from archintel.core.store.registry import RepoRegistry
+
+log = structlog.get_logger(__name__)
+
+
+class IngestionPipeline:
+    """Runs a single repo through the Phase 0 ingestion stages."""
+
+    def __init__(
+        self,
+        *,
+        registry: RepoRegistry,
+        chroma: ChromaStore,
+        embedder: EmbeddingProvider,
+        cloner: Cloner,
+        discovery: Discovery,
+        chunk_window_lines: int = 50,
+        embed_batch: int = 256,
+    ) -> None:
+        self._registry = registry
+        self._chroma = chroma
+        self._embedder = embedder
+        self._cloner = cloner
+        self._discovery = discovery
+        self._chunkers = default_chunkers(window_lines=chunk_window_lines)
+        self._embed_batch = embed_batch
+
+    def repo_id_for(self, repo_url: str, ref: str | None) -> str:
+        """Compute the stable repo_id for a request (used to reply before work starts)."""
+        from archintel.core.ids import parse_repo_url
+
+        owner, name = parse_repo_url(repo_url)
+        return make_repo_id(owner, name, self._embedder.name)
+
+    def run(self, repo_url: str, ref: str | None) -> RepoRecord:
+        """Execute the full pipeline synchronously; returns the final RepoRecord.
+
+        On failure the repo is marked FAILED with an error and the exception is re-raised
+        to the caller (the job runner logs it). Partial state is never marked READY.
+        """
+        repo_id = self.repo_id_for(repo_url, ref)
+        log.info("ingest.start", repo_id=repo_id, repo_url=repo_url, ref=ref)
+
+        record = RepoRecord(
+            repo_id=repo_id,
+            repo_url=repo_url,
+            owner="",
+            name="",
+            ref=ref or "",
+            state=RepoState.QUEUED,
+            embedding_model=self._embedder.name,
+        )
+        self._registry.upsert(record)
+
+        try:
+            # ── clone ──
+            self._registry.set_progress(
+                repo_id, RepoState.CLONING, STATE_PROGRESS[RepoState.CLONING], "cloning"
+            )
+            cloned = self._cloner.clone(repo_url, ref)
+            record.owner, record.name = cloned.owner, cloned.name
+            record.ref, record.commit_sha = cloned.ref, cloned.commit_sha
+            self._registry.upsert(record)
+            log.info("ingest.cloned", repo_id=repo_id, sha=cloned.commit_sha)
+
+            # ── discover ──
+            self._registry.set_progress(
+                repo_id, RepoState.PARSING, STATE_PROGRESS[RepoState.PARSING], "discovering files"
+            )
+            discovered = self._discovery.discover(cloned.path)
+            log.info(
+                "ingest.discovered",
+                repo_id=repo_id,
+                files=len(discovered.files),
+                excluded_dir=discovered.excluded_by_dir,
+                excluded_size=discovered.excluded_by_size,
+            )
+            if not discovered.files:
+                raise ValueError("no_files_discovered")
+
+            # ── chunk ──
+            self._registry.set_progress(
+                repo_id, RepoState.CHUNKING, STATE_PROGRESS[RepoState.CHUNKING], "chunking"
+            )
+            chunks: list[Chunk] = []
+            for f in discovered.files:
+                chunker = pick_chunker(self._chunkers, f.path)
+                if chunker is None:
+                    continue
+                try:
+                    text = f.abs_path.read_text(encoding="utf-8", errors="replace")
+                except OSError as exc:  # skip-and-continue (docs/26 §2d)
+                    log.warning("ingest.read_failed", repo_id=repo_id, file=f.path, error=str(exc))
+                    continue
+                chunks.extend(chunker.chunk(repo_id, f.path, text, self._embedder.name))
+            log.info("ingest.chunked", repo_id=repo_id, chunks=len(chunks))
+            if not chunks:
+                raise ValueError("no_chunks_produced")
+
+            # ── embed + store (batched, idempotent upsert) ──
+            self._registry.set_progress(
+                repo_id, RepoState.EMBEDDING, STATE_PROGRESS[RepoState.EMBEDDING], "embedding"
+            )
+            for start in range(0, len(chunks), self._embed_batch):
+                batch = chunks[start : start + self._embed_batch]
+                vectors = self._embedder.embed(c.code for c in batch)
+                self._chroma.upsert_chunks(repo_id, batch, vectors)
+                done = min(start + self._embed_batch, len(chunks))
+                self._registry.set_progress(
+                    repo_id,
+                    RepoState.EMBEDDING,
+                    STATE_PROGRESS[RepoState.EMBEDDING],
+                    f"embedding {done}/{len(chunks)}",
+                )
+
+            # ── finalize ──
+            languages = Counter(c.language.value for c in chunks)
+            self._registry.mark_ready(repo_id, len(chunks), dict(languages))
+            record = self._registry.get(repo_id) or record
+            log.info("ingest.ready", repo_id=repo_id, chunks=len(chunks))
+            return record
+
+        except Exception as exc:  # noqa: BLE001 - record + re-raise
+            self._registry.mark_failed(repo_id, str(exc))
+            log.error("ingest.failed", repo_id=repo_id, error=str(exc))
+            raise
