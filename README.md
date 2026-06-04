@@ -25,6 +25,25 @@ This repository currently contains **documentation only** — no implementation 
 | 9 | [Negative Retrieval Deep Dive](docs/09-negative-retrieval-deep-dive.md) | Intent classification, gap-injection budget, embedding-hole spec, query-time flow, freshness, call-graph interaction, RAG comparison |
 | 10 | [Phase Tracker](docs/10-phase-tracker.md) | Living execution tracker: per-phase task checklists, exit criteria, decision/risk logs |
 
+### Extended specifications (docs 11–22)
+
+These deepen or extend specific subsystems; read after the core suite (1–10).
+
+| # | Document | What it covers | Phase |
+|---|----------|----------------|-------|
+| 11 | [Evaluation Framework](docs/11-eval-framework.md) | Golden datasets, retrieval metrics, LLM-as-judge answer eval, gap-detector eval, regression baselines, schedule | 1/3 |
+| 12 | [Re-index Strategy](docs/12-reindex-strategy.md) | Rename/move detection, diff algorithm, partial call-graph & gap invalidation, triggers, status | — |
+| 13 | [Multi-Repo Support](docs/13-multi-repo.md) | RepoGroups, fan-out retrieval, cross-repo call graph, group API; non-breaking overlay | 10 |
+| 14 | [Security Model](docs/14-security.md) | Threat model, token encryption, multi-user isolation, prompt-injection defense, cost protection, deployment modes | — |
+| 15 | [Extension Offline/Degraded Mode](docs/15-chrome-extension-offline.md) | Failure modes, IndexedDB cache, degraded behaviors, sync, staleness UX | 5 |
+| 16 | [Diff-Aware Chat (PR Review)](docs/16-diff-aware-chat.md) | Diff ingestion, ephemeral overlay, blast radius, gap delta, `/diff-chat`, PR tab | 9 |
+| 17 | [Repo Health Score](docs/17-repo-health-score.md) | 0–100 score + sub-scores, history/trend, SVG badge, health API & UI | 3.5 |
+| 18 | [Webhook-Triggered Re-index](docs/18-webhook-reindex.md) | GitHub webhook setup, signature validation, push diff re-index, coalescing, notifications | 9 |
+| 19 | [NL Graph Queries](docs/19-nl-graph-queries.md) | NL→graph translation, graph intent classifier, `/graph-query`, confirmation UX | 10 |
+| 20 | [Cost Tracking](docs/20-cost-tracking.md) | Per-provider pricing, cost_events, `/cost` API, caps, optimization, model tiering | 2.5/3 |
+| 21 | [Chunking Quality Metrics](docs/21-chunking-quality-metrics.md) | Chunk/resolver metrics, thresholds & warnings, tuning, link into eval | 1/3 |
+| 22 | [SynapseOS Memory Module](docs/22-synapseos-memory-module.md) | `CodebaseMemoryProvider` contract, StructuredRecall, check-before-write, episodic memory, provider handoff, local-first | 8 |
+
 ## Interfaces
 
 - **Web app** — Next.js frontend + FastAPI backend. Primary experience.
