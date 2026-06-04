@@ -22,6 +22,8 @@ This repository currently contains **documentation only** — no implementation 
 | 6 | [Pipeline Design](docs/06-pipeline-design.md) | Ingestion pipeline, AST chunking, embeddings, gap scoring, call-graph construction |
 | 7 | [Phase Plan](docs/07-phase-plan.md) | Phases 0–8 from skeleton to SynapseOS module |
 | 8 | [Tech Stack](docs/08-tech-stack.md) | Every dependency, version, and the reason for it |
+| 9 | [Negative Retrieval Deep Dive](docs/09-negative-retrieval-deep-dive.md) | Intent classification, gap-injection budget, embedding-hole spec, query-time flow, freshness, call-graph interaction, RAG comparison |
+| 10 | [Phase Tracker](docs/10-phase-tracker.md) | Living execution tracker: per-phase task checklists, exit criteria, decision/risk logs |
 
 ## Interfaces
 
