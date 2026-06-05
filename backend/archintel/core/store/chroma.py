@@ -113,6 +113,20 @@ class ChromaStore:
         """Number of chunks stored for a repo."""
         return self._collection(repo_id).count()
 
+    def existing_ids(self, repo_id: str) -> set[str]:
+        """Return the set of chunk_ids already stored for a repo (for re-index diffing)."""
+        col = self._collection(repo_id)
+        if col.count() == 0:
+            return set()
+        got = col.get(include=[])  # ids are always returned
+        return set(got.get("ids", []) or [])
+
+    def delete_chunks(self, repo_id: str, ids: list[str]) -> None:
+        """Delete specific chunk_ids from a repo's collection (removed on re-index)."""
+        if not ids:
+            return
+        self._collection(repo_id).delete(ids=ids)
+
     def delete_repo(self, repo_id: str) -> None:
         """Drop a repo's entire collection."""
         try:

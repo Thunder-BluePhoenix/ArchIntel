@@ -14,10 +14,12 @@ import structlog
 from archintel.core.chunking.registry import default_chunkers, pick_chunker
 from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
+from archintel.core.ingestion.commits import CommitInfo
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
 from archintel.core.providers.base import EmbeddingProvider
+from archintel.core.retrieval.embedding_text import build_embedding_text
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.registry import RepoRegistry
 
@@ -99,10 +101,11 @@ class IngestionPipeline:
             if not discovered.files:
                 raise ValueError("no_files_discovered")
 
-            # ── chunk ──
+            # ── chunk (AST chunkers + commit metadata) ──
             self._registry.set_progress(
                 repo_id, RepoState.CHUNKING, STATE_PROGRESS[RepoState.CHUNKING], "chunking"
             )
+            commits = CommitInfo(cloned.path)
             chunks: list[Chunk] = []
             for f in discovered.files:
                 chunker = pick_chunker(self._chunkers, f.path)
@@ -113,26 +116,46 @@ class IngestionPipeline:
                 except OSError as exc:  # skip-and-continue (docs/26 §2d)
                     log.warning("ingest.read_failed", repo_id=repo_id, file=f.path, error=str(exc))
                     continue
-                chunks.extend(chunker.chunk(repo_id, f.path, text, self._embedder.name))
+                sha, ts = commits.for_file(f.path)
+                for chunk in chunker.chunk(repo_id, f.path, text, self._embedder.name):
+                    chunk.last_modified_commit = sha
+                    chunk.last_modified_ts = ts
+                    chunks.append(chunk)
             log.info("ingest.chunked", repo_id=repo_id, chunks=len(chunks))
             if not chunks:
                 raise ValueError("no_chunks_produced")
 
-            # ── embed + store (batched, idempotent upsert) ──
+            # ── re-index diff: embed only added/changed; delete removed (docs/12 §12.3) ──
             self._registry.set_progress(
                 repo_id, RepoState.EMBEDDING, STATE_PROGRESS[RepoState.EMBEDDING], "embedding"
             )
-            for start in range(0, len(chunks), self._embed_batch):
-                batch = chunks[start : start + self._embed_batch]
-                vectors = self._embedder.embed(c.code for c in batch)
+            existing = self._chroma.existing_ids(repo_id)
+            new_ids = {c.chunk_id for c in chunks}
+            # chunk_id embeds content_hash, so a changed body → new id (old id falls into removed).
+            to_upsert = [c for c in chunks if c.chunk_id not in existing]
+            removed = list(existing - new_ids)
+            self._chroma.delete_chunks(repo_id, removed)
+
+            # Respect the embedder's preferred max batch size (docs/06 §6.3).
+            max_batch = getattr(self._embedder, "max_batch", self._embed_batch)
+            batch_size = min(self._embed_batch, max_batch)
+            for start in range(0, len(to_upsert), batch_size):
+                batch = to_upsert[start : start + batch_size]
+                vectors = self._embedder.embed(build_embedding_text(c) for c in batch)
                 self._chroma.upsert_chunks(repo_id, batch, vectors)
-                done = min(start + self._embed_batch, len(chunks))
+                done = min(start + self._embed_batch, len(to_upsert))
                 self._registry.set_progress(
                     repo_id,
                     RepoState.EMBEDDING,
                     STATE_PROGRESS[RepoState.EMBEDDING],
-                    f"embedding {done}/{len(chunks)}",
+                    f"embedding {done}/{len(to_upsert)} changed "
+                    f"({len(chunks) - len(to_upsert)} unchanged, {len(removed)} removed)",
                 )
+            log.info(
+                "ingest.embedded",
+                repo_id=repo_id, total=len(chunks), changed=len(to_upsert),
+                unchanged=len(chunks) - len(to_upsert), removed=len(removed),
+            )
 
             # ── finalize ──
             languages = Counter(c.language.value for c in chunks)

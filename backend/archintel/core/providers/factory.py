@@ -5,7 +5,10 @@ from __future__ import annotations
 from archintel.config import Settings
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.providers.claude import ClaudeProvider
-from archintel.core.providers.embeddings import LocalHashEmbeddingProvider
+from archintel.core.providers.embeddings import (
+    LocalHashEmbeddingProvider,
+    SentenceTransformerEmbeddingProvider,
+)
 from archintel.core.providers.groq import GroqProvider
 
 
@@ -27,11 +30,20 @@ def build_llm(settings: Settings) -> LLMProvider:
 
 
 def build_embedder(settings: Settings) -> EmbeddingProvider:
-    """Construct the configured embedding provider. Phase 0 supports the local hash embedder."""
+    """Construct the configured embedding provider.
+
+    - `local`                  → dependency-free lexical hash embedder (default).
+    - `sentence-transformers`  → real semantic embedder (optional dep, Phase 1 production).
+    """
     provider = settings.embedding_provider.lower()
     if provider == "local":
         return LocalHashEmbeddingProvider(settings.embedding_model, settings.embedding_dim)
+    if provider in ("sentence-transformers", "sentence_transformers", "st"):
+        model = settings.embedding_model
+        if model in ("", "hash-bow-512"):  # default placeholder → pick a real ST model
+            model = "all-MiniLM-L6-v2"
+        return SentenceTransformerEmbeddingProvider(model)
     raise ValueError(
-        f"Unsupported EMBEDDING_PROVIDER={provider!r} in Phase 0 (only 'local'). "
-        "Hosted/sentence-transformer embedders arrive in Phase 1/7."
+        f"Unsupported EMBEDDING_PROVIDER={provider!r} "
+        "(supported: 'local', 'sentence-transformers'). Hosted embedders arrive in Phase 7."
     )

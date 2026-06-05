@@ -54,6 +54,9 @@ class Chunk(BaseModel):
     is_exported: bool = False
     is_entrypoint: bool = False
     external_calls: list[str] = Field(default_factory=list)
+    # Transient: pre-resolution call expressions collected by chunkers; the Phase 3
+    # resolver turns these into calls_out chunk-id edges (docs/04 §4.2, docs/06 §6.4).
+    raw_call_sites: list[str] = Field(default_factory=list)
     content_hash: str
     last_modified_ts: int | None = None
     embedding_model: str | None = None
