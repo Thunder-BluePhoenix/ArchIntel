@@ -23,9 +23,11 @@ class RepoState(str, Enum):
 STATE_PROGRESS: dict[RepoState, float] = {
     RepoState.QUEUED: 0.0,
     RepoState.CLONING: 0.1,
-    RepoState.PARSING: 0.25,
-    RepoState.CHUNKING: 0.4,
-    RepoState.EMBEDDING: 0.6,
+    RepoState.PARSING: 0.2,
+    RepoState.CHUNKING: 0.35,
+    RepoState.GRAPHING: 0.5,          # Phase 3
+    RepoState.EMBEDDING: 0.65,
+    RepoState.DETECTING_GAPS: 0.85,   # Phase 3
     RepoState.READY: 1.0,
     RepoState.FAILED: 1.0,
 }

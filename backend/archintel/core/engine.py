@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from archintel.config import Settings
+from archintel.core.graph.store import GraphStore
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
@@ -47,6 +48,7 @@ class ArchIntelEngine:
 
         self.registry = RepoRegistry(settings.sqlite_path)
         self.chroma = ChromaStore(settings.chroma_persist_dir)
+        self.graph = GraphStore(settings.sqlite_path)
         self._cloner = Cloner(
             settings.repo_cache_dir, settings.github_token, settings.clone_timeout_s
         )
@@ -57,6 +59,7 @@ class ArchIntelEngine:
             embedder=self.embedder,
             cloner=self._cloner,
             discovery=self._discovery,
+            graph=self.graph,
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder)

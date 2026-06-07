@@ -12,6 +12,8 @@ from collections import Counter
 import structlog
 
 from archintel.core.chunking.registry import default_chunkers, pick_chunker
+from archintel.core.graph.builder import build_call_graph
+from archintel.core.graph.store import GraphStore
 from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
@@ -37,6 +39,7 @@ class IngestionPipeline:
         embedder: EmbeddingProvider,
         cloner: Cloner,
         discovery: Discovery,
+        graph: GraphStore,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
     ) -> None:
@@ -45,6 +48,7 @@ class IngestionPipeline:
         self._embedder = embedder
         self._cloner = cloner
         self._discovery = discovery
+        self._graph = graph
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
 
@@ -124,6 +128,21 @@ class IngestionPipeline:
             log.info("ingest.chunked", repo_id=repo_id, chunks=len(chunks))
             if not chunks:
                 raise ValueError("no_chunks_produced")
+
+            # ── graphing: resolve calls → edges; fill calls_out/called_by/has_test/centrality ──
+            self._registry.set_progress(
+                repo_id, RepoState.GRAPHING,
+                STATE_PROGRESS[RepoState.GRAPHING], "building call graph",
+            )
+            graph_data = build_call_graph(chunks)
+            self._graph.replace_repo(
+                repo_id, graph_data.nodes, graph_data.edges, graph_data.metrics
+            )
+            tested = sum(1 for c in chunks if c.has_test)
+            log.info(
+                "ingest.graphed",
+                repo_id=repo_id, edges=len(graph_data.edges), nodes=len(chunks), tested=tested,
+            )
 
             # ── re-index diff: embed only added/changed; delete removed (docs/12 §12.3) ──
             self._registry.set_progress(
