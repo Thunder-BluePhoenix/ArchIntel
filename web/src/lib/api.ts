@@ -6,6 +6,7 @@ import type {
   ChatResponse,
   ChunkView,
   GapsResponse,
+  HealthReport,
   IndexRequest,
   IndexResponse,
   RepoStatus,
@@ -61,6 +62,10 @@ export const api = {
     return request<ChunkView>(
       `/chunks/${encodeURIComponent(repoId)}/${encodeURIComponent(chunkId)}`,
     );
+  },
+
+  repoHealth(repoId: string): Promise<HealthReport> {
+    return request<HealthReport>(`/repo-health/${encodeURIComponent(repoId)}`);
   },
 
   repoGaps(

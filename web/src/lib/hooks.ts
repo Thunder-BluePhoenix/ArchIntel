@@ -32,6 +32,15 @@ export function useIndexRepo() {
   });
 }
 
+/** Fetch the repo health report (docs/17). */
+export function useHealth(repoId: string) {
+  return useQuery({
+    queryKey: ["repo-health", repoId],
+    queryFn: () => api.repoHealth(repoId),
+    enabled: !!repoId,
+  });
+}
+
 /** Fetch ranked gaps for a repo, filtered by family/severity (docs/05 §5.5). */
 export function useGaps(
   repoId: string,

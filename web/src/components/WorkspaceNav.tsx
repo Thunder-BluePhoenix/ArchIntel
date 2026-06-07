@@ -9,6 +9,7 @@ export function WorkspaceNav({ repoId }: { repoId: string }) {
   const base = `/repo/${repoId}`;
   const tabs = [
     { href: base, label: "Chat" },
+    { href: `${base}/health`, label: "Health" },
     { href: `${base}/gaps`, label: "Gaps" },
   ];
   return (

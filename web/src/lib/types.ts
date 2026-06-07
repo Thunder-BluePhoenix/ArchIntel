@@ -131,6 +131,42 @@ export interface GapsResponse {
   freshness_note?: string | null;
 }
 
+// ── Health score (docs/17) ──
+export interface SubScores {
+  test_coverage?: number | null;
+  doc_coverage?: number | null;
+  staleness?: number | null;
+  dead_code?: number | null;
+}
+
+export interface HealthTrendPoint {
+  computed_at: number;
+  commit_sha?: string | null;
+  overall?: number | null;
+}
+
+export interface HealthDragger {
+  gap_id: string;
+  type: string;
+  severity: Severity;
+  score: number;
+  title: string;
+  file?: string | null;
+  start_line?: number | null;
+  end_line?: number | null;
+}
+
+export interface HealthReport {
+  repo_id: string;
+  overall?: number | null;
+  sub_scores: SubScores;
+  computed_at?: number | null;
+  commit_sha?: string | null;
+  staleness_confidence: string;
+  trend: HealthTrendPoint[];
+  draggers: Record<string, HealthDragger[]>;
+}
+
 export interface ApiError {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
