@@ -5,6 +5,7 @@ import type {
   ChatRequest,
   ChatResponse,
   ChunkView,
+  GapsResponse,
   IndexRequest,
   IndexResponse,
   RepoStatus,
@@ -60,6 +61,18 @@ export const api = {
     return request<ChunkView>(
       `/chunks/${encodeURIComponent(repoId)}/${encodeURIComponent(chunkId)}`,
     );
+  },
+
+  repoGaps(
+    repoId: string,
+    params: { family?: string; severity?: string; sort?: string; limit?: number } = {},
+  ): Promise<GapsResponse> {
+    const qs = new URLSearchParams();
+    if (params.family) qs.set("family", params.family);
+    if (params.severity) qs.set("severity", params.severity);
+    if (params.sort) qs.set("sort", params.sort);
+    qs.set("limit", String(params.limit ?? 100));
+    return request<GapsResponse>(`/repo-gaps/${encodeURIComponent(repoId)}?${qs.toString()}`);
   },
 
   // Non-streaming chat (the streaming path lives in lib/sse.ts).

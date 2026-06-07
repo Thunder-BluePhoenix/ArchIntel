@@ -1,0 +1,11 @@
+{
+  "repo": "gapfix",
+  "description": "Deliberately-seeded gaps for eval_gaps recall/precision (docs/11 §11.5.3).",
+  "seeds": [
+    { "type": "untested",        "symbol": "verify_token", "how": "exported, no test references it" },
+    { "type": "undocumented",    "symbol": "verify_token", "how": "exported, no docstring" },
+    { "type": "untested",        "symbol": "charge",       "how": "exported, no test references it" },
+    { "type": "docstring_drift", "symbol": "charge",       "how": "docstring documents `currency`, absent from signature" },
+    { "type": "orphan",          "symbol": "_dead_helper", "how": "private, never referenced" }
+  ]
+}

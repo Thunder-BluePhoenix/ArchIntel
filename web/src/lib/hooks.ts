@@ -32,6 +32,19 @@ export function useIndexRepo() {
   });
 }
 
+/** Fetch ranked gaps for a repo, filtered by family/severity (docs/05 §5.5). */
+export function useGaps(
+  repoId: string,
+  filters: { family?: string; severity?: string } = {},
+) {
+  return useQuery({
+    queryKey: ["repo-gaps", repoId, filters.family ?? "", filters.severity ?? ""],
+    queryFn: () =>
+      api.repoGaps(repoId, { family: filters.family, severity: filters.severity, limit: 200 }),
+    enabled: !!repoId,
+  });
+}
+
 export interface ChatTurn {
   role: "user" | "assistant";
   content: string;

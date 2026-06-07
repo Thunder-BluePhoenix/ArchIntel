@@ -1,7 +1,7 @@
-"""Chat orchestration (docs/09 §9.4). Phase 0: retrieve → prompt → LLM → response.
+"""Chat orchestration (docs/09 §9.4): retrieve → graph-expand → gap-inject → LLM.
 
-No graph expansion or gap injection yet (Phase 3). Streaming and non-streaming paths
-share the same retrieval + prompt assembly.
+Streaming and non-streaming share the same retrieval + intent classification + gap
+injection. Gap injection (Phase 3D) is gated by query intent and the adjacency gate.
 """
 
 from __future__ import annotations
@@ -12,37 +12,59 @@ from collections.abc import AsyncIterator
 from archintel.core.models.chat import ChatRequest, ChatResponse, Citation
 from archintel.core.models.provider import CompletionChunk
 from archintel.core.providers.base import LLMProvider
+from archintel.core.reasoning import gap_inject
+from archintel.core.reasoning.intent import classify
 from archintel.core.reasoning.prompts import ACTIVE_SYSTEM_PROMPT, build_chat_prompt
 from archintel.core.retrieval.retriever import Retriever
+from archintel.core.store.gapstore import GapStore
 
 
 class ChatOrchestrator:
-    """Turn a ChatRequest into a grounded answer with citations."""
+    """Turn a ChatRequest into a grounded answer with citations + gap awareness."""
 
-    def __init__(self, retriever: Retriever, llm: LLMProvider) -> None:
+    def __init__(
+        self, retriever: Retriever, llm: LLMProvider, gap_store: GapStore | None = None
+    ) -> None:
         self._retriever = retriever
         self._llm = llm
+        self._gaps = gap_store
 
     def _prepare(
         self, req: ChatRequest, repo_name: str, commit_sha: str
-    ) -> tuple[str, list[Citation]]:
-        """Run retrieval and build the user-turn prompt."""
+    ) -> tuple[str, list[Citation], list[str]]:
+        """Retrieve, classify intent, inject gaps, and build the user-turn prompt."""
         ctx = self._retriever.retrieve(
             req.repo_id, req.message, req.top_k, expand_hops=req.expand_hops
         )
+        citations = list(ctx.citations)
+        gap_block = ""
+        gaps_referenced: list[str] = []
+
+        if self._gaps is not None and req.include_gaps:
+            intent = classify(req.message)
+            retrieved_ids = [c.chunk_id for c in ctx.citations]
+            selected, confidence = gap_inject.select_gaps(
+                self._gaps, req.repo_id, retrieved_ids, intent
+            )
+            injection = gap_inject.render(selected, confidence)
+            gap_block = injection.block
+            gaps_referenced = injection.gap_ids
+            citations.extend(injection.citations)
+
         prompt = build_chat_prompt(
             repo_name=repo_name,
             commit_sha=commit_sha,
             chunks_block=ctx.chunks_block,
             question=req.message,
             history=[m.model_dump() for m in req.history],
+            gap_context_block=gap_block,
         )
-        return prompt, ctx.citations
+        return prompt, citations, gaps_referenced
 
     def answer(self, req: ChatRequest, *, repo_name: str, commit_sha: str) -> ChatResponse:
         """Non-streaming answer."""
         started = time.time()
-        prompt, citations = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
         completion = self._llm.complete(
             [{"role": "user", "content": prompt}],
             system=ACTIVE_SYSTEM_PROMPT,
@@ -56,17 +78,15 @@ class ChatOrchestrator:
             model_used=completion.model,
             usage=completion.usage,
             latency_ms=int((time.time() - started) * 1000),
+            gaps_referenced=gaps_referenced,
         )
 
     async def stream(
         self, req: ChatRequest, *, repo_name: str, commit_sha: str
     ) -> AsyncIterator[tuple[str, object]]:
-        """Yield ("citations", [...]) first, then ("token", delta)*, then ("done", ChatResponse).
-
-        Matches the SSE event sequence in docs/05 §5.3.
-        """
+        """Yield ("citations", [...]), then ("token", delta)*, then ("done"|"error", ...)."""
         started = time.time()
-        prompt, citations = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
         yield "citations", citations
 
         parts: list[str] = []
@@ -84,8 +104,6 @@ class ChatOrchestrator:
                 if chunk.done and chunk.usage:
                     usage = chunk.usage
         except Exception as exc:  # noqa: BLE001 - surfaced to the client as an SSE error event
-            # Mid-stream failure (provider drop/timeout). Emit a terminal error event so the
-            # client can show "response interrupted" + retry (docs/26 §3e) rather than hang.
             yield "error", {
                 "message": str(exc),
                 "partial": "".join(parts),
@@ -101,5 +119,6 @@ class ChatOrchestrator:
             model_used=getattr(self._llm, "_model", ""),
             usage=usage,
             latency_ms=int((time.time() - started) * 1000),
+            gaps_referenced=gaps_referenced,
         )
         yield "done", response

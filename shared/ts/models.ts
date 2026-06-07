@@ -24,6 +24,7 @@ export interface ChatResponse {
   model_used: string;
   usage?: Record<string, number>;
   latency_ms?: number;
+  gaps_referenced?: string[];
 }
 
 export interface Chunk {

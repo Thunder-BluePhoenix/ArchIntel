@@ -41,3 +41,4 @@ class ChatResponse(BaseModel):
     model_used: str
     usage: dict[str, int] = Field(default_factory=dict)
     latency_ms: int = 0
+    gaps_referenced: list[str] = Field(default_factory=list)  # gap_ids surfaced (docs/09 §9.2)

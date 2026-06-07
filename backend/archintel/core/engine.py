@@ -71,7 +71,7 @@ class ArchIntelEngine:
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
-        self._chat = ChatOrchestrator(self._retriever, self.llm)
+        self._chat = ChatOrchestrator(self._retriever, self.llm, self.gaps_store)
 
     # ── identity ──
     def repo_id_for(self, repo_url: str, ref: str | None = None) -> str:

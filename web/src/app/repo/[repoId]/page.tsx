@@ -35,7 +35,7 @@ export default function RepoWorkspace({
     return <IndexProgress status={status} />;
   }
 
-  return <ChatView repoId={repoId} repoLabel={repoId} />;
+  return <ChatView repoId={repoId} />;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

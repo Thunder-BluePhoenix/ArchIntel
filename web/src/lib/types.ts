@@ -91,6 +91,46 @@ export interface ChunkView {
   code: string;
 }
 
+// ── Gaps (negative retrieval, docs/04 §4.3) ──
+export type GapFamily = "coverage" | "consistency" | "staleness";
+export type Severity = "info" | "low" | "medium" | "high" | "critical";
+
+export interface GapEvidence {
+  chunk_id: string;
+  file: string;
+  start_line: number;
+  end_line: number;
+  snippet?: string | null;
+  related_chunk_id?: string | null;
+}
+
+export interface Gap {
+  gap_id: string;
+  repo_id: string;
+  type: string;
+  family: GapFamily;
+  severity: Severity;
+  score: number;
+  title: string;
+  detail: string;
+  suggestion?: string | null;
+  primary_chunk_id: string;
+  evidence: GapEvidence[];
+}
+
+export interface GapsResponse {
+  repo_id: string;
+  total: number;
+  counts_by_family: Record<string, number>;
+  counts_by_severity: Record<string, number>;
+  gaps: Gap[];
+  gaps_computed_at?: number | null;
+  gaps_commit_sha?: string | null;
+  index_age_days?: number | null;
+  stale: boolean;
+  freshness_note?: string | null;
+}
+
 export interface ApiError {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
