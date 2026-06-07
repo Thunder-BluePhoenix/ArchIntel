@@ -11,11 +11,13 @@ from collections.abc import AsyncIterator
 
 from archintel.config import Settings
 from archintel.core.graph.store import GraphStore
+from archintel.core.health.report import build_health_report
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunkview import ChunkView
+from archintel.core.models.health import HealthReport
 from archintel.core.models.repo import RepoRecord, RepoStatus
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.providers.factory import build_embedder, build_llm
@@ -23,6 +25,7 @@ from archintel.core.reasoning.chat import ChatOrchestrator
 from archintel.core.retrieval.retriever import Retriever
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapPage, GapStore
+from archintel.core.store.healthstore import HealthStore
 from archintel.core.store.registry import RepoRegistry
 
 
@@ -56,6 +59,7 @@ class ArchIntelEngine:
         self.chroma = ChromaStore(settings.chroma_persist_dir)
         self.graph = GraphStore(settings.sqlite_path)
         self.gaps_store = GapStore(settings.sqlite_path)
+        self.health_store = HealthStore(settings.sqlite_path)
         self._cloner = Cloner(
             settings.repo_cache_dir, settings.github_token, settings.clone_timeout_s
         )
@@ -68,6 +72,7 @@ class ArchIntelEngine:
             discovery=self._discovery,
             graph=self.graph,
             gaps=self.gaps_store,
+            health=self.health_store,
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
@@ -124,6 +129,11 @@ class ArchIntelEngine:
             repo_id, family=family, gap_type=gap_type, min_severity=min_severity,
             path_prefix=path_prefix, sort=sort, limit=limit, offset=offset,
         )
+
+    def health_report(self, repo_id: str) -> HealthReport:
+        """Return the latest health score + trend + top draggers (docs/17 §17.5)."""
+        self._require_ready(repo_id)
+        return build_health_report(repo_id, self.health_store, self.gaps_store)
 
     def list_indexed(self) -> list[RepoRecord]:
         """List all registered repos."""

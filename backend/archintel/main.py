@@ -20,6 +20,7 @@ from archintel.api import (
     routes_gaps,
     routes_health,
     routes_index,
+    routes_repohealth,
     routes_status,
 )
 from archintel.api.errors import install_error_handlers
@@ -73,7 +74,8 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
 
     for module in (
-        routes_health, routes_index, routes_status, routes_chat, routes_chunks, routes_gaps
+        routes_health, routes_index, routes_status, routes_chat, routes_chunks,
+        routes_gaps, routes_repohealth,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
 

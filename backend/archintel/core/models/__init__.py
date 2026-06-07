@@ -20,6 +20,13 @@ from archintel.core.models.gap import (
     GapType,
     Severity,
 )
+from archintel.core.models.health import (
+    HealthDragger,
+    HealthReport,
+    HealthScore,
+    HealthTrendPoint,
+    SubScores,
+)
 from archintel.core.models.provider import (
     Completion,
     CompletionChunk,
@@ -47,8 +54,13 @@ __all__ = [
     "GapFamily",
     "GapType",
     "GapsResponse",
+    "HealthDragger",
+    "HealthReport",
+    "HealthScore",
+    "HealthTrendPoint",
     "Language",
     "Severity",
+    "SubScores",
     "Completion",
     "CompletionChunk",
     "EmbeddingResult",

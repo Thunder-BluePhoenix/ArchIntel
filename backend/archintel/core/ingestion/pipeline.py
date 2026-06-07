@@ -16,6 +16,7 @@ from archintel.core.chunking.registry import default_chunkers, pick_chunker
 from archintel.core.gaps.runner import run_detectors
 from archintel.core.graph.builder import build_call_graph
 from archintel.core.graph.store import GraphStore
+from archintel.core.health.score import compute_health
 from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
@@ -26,6 +27,7 @@ from archintel.core.providers.base import EmbeddingProvider
 from archintel.core.retrieval.embedding_text import build_embedding_text
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapStore
+from archintel.core.store.healthstore import HealthStore
 from archintel.core.store.registry import RepoRegistry
 
 log = structlog.get_logger(__name__)
@@ -44,6 +46,7 @@ class IngestionPipeline:
         discovery: Discovery,
         graph: GraphStore,
         gaps: GapStore,
+        health: HealthStore,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
     ) -> None:
@@ -54,6 +57,7 @@ class IngestionPipeline:
         self._discovery = discovery
         self._graph = graph
         self._gaps = gaps
+        self._health = health
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
 
@@ -190,7 +194,10 @@ class IngestionPipeline:
             self._gaps.replace_repo(
                 repo_id, gaps, computed_at=int(time.time()), commit_sha=cloned.commit_sha
             )
-            log.info("ingest.gaps", repo_id=repo_id, gaps=len(gaps))
+            # health score (docs/17): a presentation roll-up of gaps + graph, recorded per index
+            health = compute_health(repo_id, chunks, gaps, commit_sha=cloned.commit_sha)
+            self._health.record(health)
+            log.info("ingest.gaps", repo_id=repo_id, gaps=len(gaps), health=health.overall)
 
             # ── finalize ──
             languages = Counter(c.language.value for c in chunks)

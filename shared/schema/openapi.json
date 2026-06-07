@@ -414,6 +414,180 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthDragger": {
+        "description": "A gap pulling a sub-score down (docs/17 \u00a717.5).",
+        "properties": {
+          "end_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Line"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "gap_id": {
+            "title": "Gap Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "start_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Line"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gap_id",
+          "type",
+          "severity",
+          "score",
+          "title"
+        ],
+        "title": "HealthDragger",
+        "type": "object"
+      },
+      "HealthReport": {
+        "description": "GET /repo-health envelope (docs/17 \u00a717.5).",
+        "properties": {
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "draggers": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/HealthDragger"
+              },
+              "type": "array"
+            },
+            "title": "Draggers",
+            "type": "object"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "staleness_confidence": {
+            "default": "high",
+            "title": "Staleness Confidence",
+            "type": "string"
+          },
+          "sub_scores": {
+            "$ref": "#/components/schemas/SubScores"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/HealthTrendPoint"
+            },
+            "title": "Trend",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repo_id"
+        ],
+        "title": "HealthReport",
+        "type": "object"
+      },
+      "HealthTrendPoint": {
+        "properties": {
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "computed_at": {
+            "title": "Computed At",
+            "type": "integer"
+          },
+          "overall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall"
+          }
+        },
+        "required": [
+          "computed_at"
+        ],
+        "title": "HealthTrendPoint",
+        "type": "object"
+      },
       "IndexRequest": {
         "properties": {
           "embedding_model": {
@@ -574,6 +748,56 @@
         ],
         "title": "Severity",
         "type": "string"
+      },
+      "SubScores": {
+        "properties": {
+          "dead_code": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dead Code"
+          },
+          "doc_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Coverage"
+          },
+          "staleness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staleness"
+          },
+          "test_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Coverage"
+          }
+        },
+        "title": "SubScores",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -912,6 +1136,84 @@
           }
         },
         "summary": "Repo Gaps"
+      }
+    },
+    "/api/v1/repo-health/{repo_id}": {
+      "get": {
+        "description": "Full health report: overall + sub-scores + trend + draggers.",
+        "operationId": "repo_health_api_v1_repo_health__repo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repo Health"
+      }
+    },
+    "/api/v1/repo-health/{repo_id}/badge": {
+      "get": {
+        "description": "SVG health badge for READMEs (docs/17 \u00a717.4). Color-coded by score tier.",
+        "operationId": "repo_health_badge_api_v1_repo_health__repo_id__badge_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repo Health Badge"
       }
     },
     "/api/v1/repo-status/{repo_id}": {

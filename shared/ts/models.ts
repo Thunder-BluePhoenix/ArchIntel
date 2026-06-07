@@ -152,6 +152,45 @@ export interface HTTPValidationError {
   detail?: ValidationError[];
 }
 
+export interface HealthDragger {
+  gap_id: string;
+  type: string;
+  severity: string;
+  score: number;
+  title: string;
+  file?: string | null;
+  start_line?: number | null;
+  end_line?: number | null;
+}
+
+export interface HealthReport {
+  repo_id: string;
+  overall?: number | null;
+  sub_scores?: SubScores;
+  computed_at?: number | null;
+  commit_sha?: string | null;
+  staleness_confidence?: string;
+  trend?: HealthTrendPoint[];
+  draggers?: Record<string, HealthDragger[]>;
+}
+
+export interface HealthScore {
+  repo_id: string;
+  overall?: number | null;
+  sub_scores?: SubScores;
+  chunk_count?: number;
+  exported_count?: number;
+  staleness_confidence?: string;
+  commit_sha?: string | null;
+  computed_at?: number;
+}
+
+export interface HealthTrendPoint {
+  computed_at: number;
+  commit_sha?: string | null;
+  overall?: number | null;
+}
+
 export interface IndexRequest {
   repo_url: string;
   ref?: string | null;
@@ -209,6 +248,13 @@ export interface RepoStatus {
 }
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
+
+export interface SubScores {
+  test_coverage?: number | null;
+  doc_coverage?: number | null;
+  staleness?: number | null;
+  dead_code?: number | null;
+}
 
 export interface ValidationError {
   loc: string | number[];

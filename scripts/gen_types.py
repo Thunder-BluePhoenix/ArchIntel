@@ -60,6 +60,7 @@ def collect_model_schemas() -> dict[str, Any]:
         m.IndexRequest, m.IndexResponse, m.RepoRecord, m.RepoStatus,
         m.Completion, m.CompletionChunk, m.ProviderCapabilities, m.EmbeddingResult,
         m.Gap, m.GapEvidence, m.GapsResponse,
+        m.HealthReport, m.HealthScore, m.HealthTrendPoint, m.HealthDragger, m.SubScores,
     ]
     collected: dict[str, Any] = {}
     for model in curated:
