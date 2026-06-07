@@ -1,7 +1,8 @@
 """SQLite repo registry (docs/02 §2.6, docs/04 §4.8).
 
-Phase 0 uses a plain `CREATE TABLE IF NOT EXISTS` schema init. Alembic migrations are
-introduced when the schema first evolves (Phase 1+); recorded in the tracker decision log.
+Alembic (`backend/alembic/`, `make migrate`) is the authoritative schema. This
+`CREATE TABLE IF NOT EXISTS` init remains as an idempotent dev self-heal and is kept
+identical to migration 0001, so the app works with or without a migration step.
 WAL mode is enabled for concurrent readers with a writer (docs/26 §4b).
 """
 

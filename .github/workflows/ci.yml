@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Create venv + install backend (dev)
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -e "backend[dev]"
+
+      - name: Lint (ruff)
+        run: .venv/bin/ruff check backend
+
+      - name: Layering rule (import-linter) — core/ is framework-free
+        run: cd backend && ../.venv/bin/lint-imports
+
+      - name: Type-check core (mypy)
+        run: .venv/bin/mypy backend/archintel/core
+
+      - name: DB migrations apply (alembic)
+        env:
+          SQLITE_PATH: ./.archintel/ci.db
+        run: cd backend && ../.venv/bin/alembic upgrade head
+
+      - name: Tests + smoke (pinned local fixture, no network)
+        run: cd backend && ../.venv/bin/pytest --json-report --json-report-file=../.report.json
+
+      - name: Tracker drift check (auto-block regenerates cleanly)
+        run: .venv/bin/python scripts/tracker.py --dry-run

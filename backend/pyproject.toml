@@ -29,6 +29,8 @@ dev = [
   "pytest-json-report>=1.5",
   "ruff>=0.4",
   "mypy>=1.10",
+  "alembic>=1.13",
+  "import-linter>=2.0",
 ]
 
 [build-system]
@@ -60,3 +62,22 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]
 python_version = "3.11"
 warn_unused_ignores = true
 ignore_missing_imports = true
+
+# Layering rule (docs/24 §6): core/ is framework-free. Enforced by `make layercheck` + CI.
+[tool.importlinter]
+root_package = "archintel"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core is framework-free"
+type = "forbidden"
+source_modules = ["archintel.core"]
+forbidden_modules = [
+  "fastapi",
+  "starlette",
+  "uvicorn",
+  "archintel.api",
+  "archintel.jobs",
+  "archintel.deps",
+  "archintel.main",
+]
