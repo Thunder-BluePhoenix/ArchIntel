@@ -44,9 +44,9 @@ These deepen or extend specific subsystems; read after the core suite (1–10).
 | 21 | [Chunking Quality Metrics](docs/21-chunking-quality-metrics.md) | Chunk/resolver metrics, thresholds & warnings, tuning, link into eval | 1/3 |
 | 22 | [SynapseOS Memory Module](docs/22-synapseos-memory-module.md) | `CodebaseMemoryProvider` contract, StructuredRecall, check-before-write, episodic memory, provider handoff, local-first | 8 |
 
-### Developer guides (docs 23–27)
+### Developer & user guides (docs 23–29)
 
-Operational and contributor-facing guides.
+Operational, contributor-facing, and end-user guides.
 
 | # | Document | What it covers |
 |---|----------|----------------|
@@ -55,6 +55,8 @@ Operational and contributor-facing guides.
 | 25 | [Prompt Library](docs/25-prompt-library.md) | Full text + rationale + failure modes of every prompt (system, chat, gap-explain, graph-narrate, intent, check-before-write); versioning & changelog |
 | 26 | [Failure Modes & Recovery](docs/26-failure-modes.md) | Ingestion/query/storage/extension failures, defensive patterns, degraded modes, monitoring, recovery runbooks |
 | 27 | [Performance Targets](docs/27-performance.md) | Indexing throughput + query latency targets, bottlenecks, benchmark scripts, regression policy, scale-out path |
+| 28 | [**Operations Manual**](docs/28-operations-manual.md) | **How to run it:** start the backend + frontend, how `.env` + the Next proxy wire them, choosing providers, ports, data locations, troubleshooting (reflects what's built today) |
+| 29 | [**User Guide**](docs/29-user-guide.md) | **How to use it:** index a repo, chat with citations, read the gaps dashboard, gap families/severity, tips & FAQ |
 
 > Tooling: [`scripts/tracker.py`](scripts/tracker.py) auto-refreshes the live-metrics block of the [Phase Tracker](docs/10-phase-tracker.md) from real project state (`make tracker`).
 
@@ -93,4 +95,6 @@ ArchIntel is built around three protocol-based extension points — **language c
 
 ## Status
 
-📄 **Documentation phase.** Implementation begins at [Phase 0](docs/07-phase-plan.md#phase-0). Documentation now spans **27 docs** (01–27) plus the tracker tooling (`scripts/tracker.py`).
+🚧 **In active development — Phases 0–3 complete** (backend + web app + call graph + gap detection). Index a repo, chat with citations, browse gaps. See the [Operations Manual](docs/28-operations-manual.md) to run it and the [User Guide](docs/29-user-guide.md) to use it; live build status is in the [Phase Tracker](docs/10-phase-tracker.md). Docs span **29 files** (01–29) plus tracker tooling (`scripts/tracker.py`).
+
+**Working today:** FastAPI backend (`/index-repo`, `/repo-status`, `/chat` streaming, `/chunks`, `/repo-gaps`), Next.js web app (index → chat with shiki citation cards → gaps dashboard), AST chunking (Python + JS/TS), semantic + lexical embeddings, call-graph traversal, and negative-retrieval gap detection with chat injection. LLM via Groq or Claude. **Next:** Phase 3.5 repo health score → Phase 4 architecture visualization.
