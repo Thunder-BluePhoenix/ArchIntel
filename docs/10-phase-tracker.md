@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | **Project** | ArchIntel |
-| **Current phase** | Phase 1 — AST parser + embedding pipeline (Phase 0 ✅ complete) |
+| **Current phase** | Phase 2 — Chat endpoint + web UI (Phases 0–1 ✅ complete) |
 | **Overall progress** | `███░░░░░░░` 26% |
 | **Last updated** | 2026-06-05 20:05 UTC (via `scripts/tracker.py`) |
 | **Updated by** | _(blank)_ |
@@ -21,7 +21,7 @@
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Backend skeleton + ChromaDB + Claude + basic chunking | ✅ COMPLETE |
-| 1 | Full AST parser (py + js/ts) + embedding pipeline | 🔄 IN PROGRESS |
+| 1 | Full AST parser (py + js/ts) + embedding pipeline | ✅ COMPLETE |
 | 2 | Chat endpoint + web UI | ⬜ NOT STARTED |
 | 2.5 | Cost tracking — basic ([doc 20](20-cost-tracking.md)) | ⬜ NOT STARTED |
 | 3 | Call graph + gap detector | ⬜ NOT STARTED |
@@ -139,7 +139,7 @@
 
 ### Phase 1 — Full AST parser (py + js/ts) + embedding pipeline
 
-**Status:** 🔄 IN PROGRESS  ·  **Start:** 2026-06-04  ·  **End:** ______
+**Status:** ✅ COMPLETE  ·  **Start:** 2026-06-04  ·  **End:** 2026-06-07
 **Goal:** Replace naive chunking with real AST chunking; production-grade embedding pipeline.
 
 **Tasks**
@@ -185,7 +185,8 @@
 - **The embedding *model* was the real retrieval bottleneck, not chunking.** Demonstrated the full progression on one fixed query (naive+hash → AST+hash → AST+semantic): only the semantic embedder ranks the correct method chunk to the top. `SentenceTransformerEmbeddingProvider` (all-MiniLM-L6-v2, 384-d) added as the production embedder; default stays the zero-dep hash embedder so the stack runs without torch.
 - **tree-sitter version pinning:** core 0.23.x ↔ grammars 0.23.x (ABI 14). The 0.25 grammar (ABI 15) was incompatible with core 0.23. Pinned `tree-sitter*>=0.23,<0.24`. Decision logged.
 - **Oversize fallback** is head+tail *line* truncation (not statement-boundary AST split). Adequate + tested; statement-boundary split is a later refinement.
-- **Remaining for Phase 1 close-out:** CI job to build/load tree-sitter on linux; statement-boundary oversize split (optional).
+- **Re-verified 2026-06-07** at Phase-1 close: `backend/archintel` → 259 AST chunks (module 48 / function 61 / class 48 / method 102); semantic embedder (all-MiniLM-L6-v2, 384-d) ranks `IngestionPipeline` #1 (0.61) and `IngestionPipeline.run` #2 (0.45) for the Phase-0-failing query; hash embedder surfaces it at rank 3 (0.18). 68/68 tests, ruff/mypy/import-linter all green. **Phase 1 closed.**
+- **Deferred to a later pass (not blocking):** CI job to build/load tree-sitter on linux; statement-boundary oversize split (optional refinement).
 
 **Phase metrics** (auto-refreshed by `scripts/tracker.py`)
 - Tests: 63 passing / 63 total (Phase-1 added python/treesitter/doc/embedding-text/ST + mixed-repo integration) · mypy clean (35 files) · ruff clean

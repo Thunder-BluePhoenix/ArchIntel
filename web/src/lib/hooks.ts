@@ -1,0 +1,114 @@
+"use client";
+
+// Data hooks (docs/03 web): useRepoStatus polls /repo-status while indexing; useIndexRepo
+// kicks off indexing; useChat drives the streaming conversation.
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
+
+import { api } from "@/lib/api";
+import { streamChat } from "@/lib/sse";
+import type { ChatMessage, Citation, RepoState, RepoStatus } from "@/lib/types";
+
+const TERMINAL: RepoState[] = ["ready", "failed"];
+
+/** Poll /repo-status; backs off once the repo reaches a terminal state. */
+export function useRepoStatus(repoId: string | null) {
+  return useQuery<RepoStatus>({
+    queryKey: ["repo-status", repoId],
+    queryFn: () => api.repoStatus(repoId as string),
+    enabled: !!repoId,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      return state && TERMINAL.includes(state) ? false : 1200;
+    },
+  });
+}
+
+export function useIndexRepo() {
+  return useMutation({
+    mutationFn: (vars: { repo_url: string; ref?: string }) =>
+      api.indexRepo({ repo_url: vars.repo_url, ref: vars.ref ?? null }),
+  });
+}
+
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+  citations?: Citation[];
+  streaming?: boolean;
+  error?: string;
+}
+
+/** Streaming chat state machine for a single repo. */
+export function useChat(repoId: string) {
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [busy, setBusy] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const send = useCallback(
+    async (message: string) => {
+      if (!message.trim() || busy) return;
+      const history: ChatMessage[] = turns.map((t) => ({
+        role: t.role,
+        content: t.content,
+      }));
+      setTurns((prev) => [
+        ...prev,
+        { role: "user", content: message },
+        { role: "assistant", content: "", streaming: true },
+      ]);
+      setBusy(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const patchLast = (patch: Partial<ChatTurn>) =>
+        setTurns((prev) => {
+          const next = [...prev];
+          const i = next.length - 1;
+          next[i] = { ...next[i], ...patch };
+          return next;
+        });
+
+      try {
+        await streamChat(
+          { repo_id: repoId, message, history },
+          {
+            onCitations: (citations) => patchLast({ citations }),
+            onToken: (delta) =>
+              setTurns((prev) => {
+                const next = [...prev];
+                const i = next.length - 1;
+                next[i] = { ...next[i], content: next[i].content + delta };
+                return next;
+              }),
+            onError: (err) =>
+              patchLast({
+                streaming: false,
+                error: err.message,
+                content: err.partial ?? "",
+              }),
+            onDone: (resp) =>
+              patchLast({
+                streaming: false,
+                content: resp.answer,
+                citations: resp.citations,
+              }),
+          },
+          controller.signal,
+        );
+      } catch (e) {
+        patchLast({ streaming: false, error: (e as Error).message });
+      } finally {
+        setBusy(false);
+        abortRef.current = null;
+      }
+    },
+    [busy, repoId, turns],
+  );
+
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  return { turns, busy, send, stop };
+}

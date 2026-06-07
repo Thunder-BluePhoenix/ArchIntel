@@ -34,14 +34,21 @@ async def chat(
         return JSONResponse(status_code=200, content=response.model_dump())
 
     async def _event_stream() -> AsyncIterator[bytes]:
-        async for event, payload in engine.chat_stream(req):
-            if event == "citations":
-                cites = [c.model_dump() for c in payload]  # type: ignore[union-attr]
-                yield _sse("citations", json.dumps(cites)).encode()
-            elif event == "token":
-                yield _sse("token", json.dumps({"delta": payload})).encode()
-            elif event == "done":
-                assert isinstance(payload, ChatResponse)
-                yield _sse("done", json.dumps(payload.model_dump())).encode()
+        try:
+            async for event, payload in engine.chat_stream(req):
+                if event == "citations":
+                    cites = [c.model_dump() for c in payload]  # type: ignore[union-attr]
+                    yield _sse("citations", json.dumps(cites)).encode()
+                elif event == "token":
+                    yield _sse("token", json.dumps({"delta": payload})).encode()
+                elif event == "error":
+                    yield _sse("error", json.dumps(payload)).encode()
+                elif event == "done":
+                    assert isinstance(payload, ChatResponse)
+                    yield _sse("done", json.dumps(payload.model_dump())).encode()
+        except Exception as exc:  # noqa: BLE001 - retrieval/setup failure before streaming starts
+            yield _sse(
+                "error", json.dumps({"message": str(exc), "type": exc.__class__.__name__})
+            ).encode()
 
     return StreamingResponse(_event_stream(), media_type="text/event-stream")

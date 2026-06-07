@@ -1,0 +1,67 @@
+// Typed client over the FastAPI surface (docs/05). Same-origin in dev via the Next
+// rewrite proxy (next.config.mjs); set NEXT_PUBLIC_API_URL for production.
+
+import type {
+  ChatRequest,
+  ChatResponse,
+  IndexRequest,
+  IndexResponse,
+  RepoStatus,
+} from "@/lib/types";
+
+const BASE = "/api/v1";
+
+export class ApiClientError extends Error {
+  code: string;
+  status: number;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) {
+    let code = "http_error";
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      if (body?.error) {
+        code = body.error.code ?? code;
+        message = body.error.message ?? message;
+      }
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiClientError(res.status, code, message);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  indexRepo(body: IndexRequest): Promise<IndexResponse> {
+    return request<IndexResponse>("/index-repo", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+
+  repoStatus(repoId: string): Promise<RepoStatus> {
+    return request<RepoStatus>(`/repo-status/${encodeURIComponent(repoId)}`);
+  },
+
+  // Non-streaming chat (the streaming path lives in lib/sse.ts).
+  chat(body: ChatRequest): Promise<ChatResponse> {
+    return request<ChatResponse>("/chat", {
+      method: "POST",
+      body: JSON.stringify({ ...body, stream: false }),
+    });
+  },
+};
+
+export { BASE as API_BASE };

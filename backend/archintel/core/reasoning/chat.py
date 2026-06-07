@@ -69,17 +69,27 @@ class ChatOrchestrator:
 
         parts: list[str] = []
         usage: dict[str, int] = {}
-        async for chunk in self._llm.stream(
-            [{"role": "user", "content": prompt}],
-            system=ACTIVE_SYSTEM_PROMPT,
-            max_tokens=1024,
-        ):
-            assert isinstance(chunk, CompletionChunk)
-            if chunk.delta:
-                parts.append(chunk.delta)
-                yield "token", chunk.delta
-            if chunk.done and chunk.usage:
-                usage = chunk.usage
+        try:
+            async for chunk in self._llm.stream(
+                [{"role": "user", "content": prompt}],
+                system=ACTIVE_SYSTEM_PROMPT,
+                max_tokens=1024,
+            ):
+                assert isinstance(chunk, CompletionChunk)
+                if chunk.delta:
+                    parts.append(chunk.delta)
+                    yield "token", chunk.delta
+                if chunk.done and chunk.usage:
+                    usage = chunk.usage
+        except Exception as exc:  # noqa: BLE001 - surfaced to the client as an SSE error event
+            # Mid-stream failure (provider drop/timeout). Emit a terminal error event so the
+            # client can show "response interrupted" + retry (docs/26 §3e) rather than hang.
+            yield "error", {
+                "message": str(exc),
+                "partial": "".join(parts),
+                "type": exc.__class__.__name__,
+            }
+            return
 
         response = ChatResponse(
             repo_id=req.repo_id,
