@@ -100,6 +100,53 @@ export interface EmbeddingResult {
   dimension: number;
 }
 
+export interface Gap {
+  gap_id: string;
+  repo_id: string;
+  type: GapType;
+  family: GapFamily;
+  severity: Severity;
+  score: number;
+  title: string;
+  detail: string;
+  suggestion?: string | null;
+  primary_chunk_id: string;
+  evidence?: GapEvidence[];
+  type_weight?: number;
+  impact?: number;
+  recency_factor?: number;
+  confidence?: number;
+  detector?: string;
+  detector_version?: number;
+  detected_at?: number;
+}
+
+export interface GapEvidence {
+  chunk_id: string;
+  file: string;
+  start_line: number;
+  end_line: number;
+  snippet?: string | null;
+  related_chunk_id?: string | null;
+}
+
+export type GapFamily = "coverage" | "consistency" | "staleness";
+
+export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test";
+
+export interface GapsResponse {
+  repo_id: string;
+  total: number;
+  counts_by_family?: Record<string, number>;
+  counts_by_severity?: Record<string, number>;
+  gaps?: Gap[];
+  gaps_computed_at?: number | null;
+  gaps_commit_sha?: string | null;
+  index_age_days?: number | null;
+  stale?: boolean;
+  freshness_note?: string | null;
+}
+
 export interface HTTPValidationError {
   detail?: ValidationError[];
 }
@@ -153,8 +200,14 @@ export interface RepoStatus {
   progress?: number;
   step_detail?: string | null;
   chunk_count?: number;
+  edge_count?: number;
+  gap_count?: number;
+  gaps_computed_at?: number | null;
+  gaps_commit_sha?: string | null;
   error?: string | null;
 }
+
+export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export interface ValidationError {
   loc: string | number[];

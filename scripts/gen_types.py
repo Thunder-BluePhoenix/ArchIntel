@@ -55,10 +55,11 @@ def collect_model_schemas() -> dict[str, Any]:
 
     # BaseModel classes (enums they reference arrive automatically via $defs).
     curated = [
-        m.Chunk,
+        m.Chunk, m.ChunkView,
         m.ChatMessage, m.ChatRequest, m.ChatResponse, m.Citation,
         m.IndexRequest, m.IndexResponse, m.RepoRecord, m.RepoStatus,
         m.Completion, m.CompletionChunk, m.ProviderCapabilities, m.EmbeddingResult,
+        m.Gap, m.GapEvidence, m.GapsResponse,
     ]
     collected: dict[str, Any] = {}
     for model in curated:
@@ -68,7 +69,7 @@ def collect_model_schemas() -> dict[str, Any]:
         for dname, dschema in defs.items():
             collected.setdefault(dname, dschema)
     # Belt-and-suspenders: emit standalone enums too, in case nothing references one.
-    for name in ("ChunkType", "Language", "RepoState"):
+    for name in ("ChunkType", "Language", "RepoState", "GapType", "GapFamily", "Severity"):
         cls = getattr(m, name)
         if issubclass(cls, enum.Enum):
             collected.setdefault(name, {"type": "string", "enum": [e.value for e in cls]})

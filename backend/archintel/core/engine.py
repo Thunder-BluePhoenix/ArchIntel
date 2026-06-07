@@ -22,6 +22,7 @@ from archintel.core.providers.factory import build_embedder, build_llm
 from archintel.core.reasoning.chat import ChatOrchestrator
 from archintel.core.retrieval.retriever import Retriever
 from archintel.core.store.chroma import ChromaStore
+from archintel.core.store.gapstore import GapPage, GapStore
 from archintel.core.store.registry import RepoRegistry
 
 
@@ -54,6 +55,7 @@ class ArchIntelEngine:
         self.registry = RepoRegistry(settings.sqlite_path)
         self.chroma = ChromaStore(settings.chroma_persist_dir)
         self.graph = GraphStore(settings.sqlite_path)
+        self.gaps_store = GapStore(settings.sqlite_path)
         self._cloner = Cloner(
             settings.repo_cache_dir, settings.github_token, settings.clone_timeout_s
         )
@@ -65,6 +67,7 @@ class ArchIntelEngine:
             cloner=self._cloner,
             discovery=self._discovery,
             graph=self.graph,
+            gaps=self.gaps_store,
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
@@ -91,11 +94,36 @@ class ArchIntelEngine:
         return self.pipeline.run(repo_url, ref)
 
     def status(self, repo_id: str) -> RepoStatus:
-        """Return live indexing status, or raise RepoNotFoundError."""
+        """Return live indexing status (enriched with graph/gap counts), or raise."""
         status = self.registry.get_status(repo_id)
         if status is None:
             raise RepoNotFoundError(repo_id)
+        _, edge_count = self.graph.counts(repo_id)
+        computed_at, gaps_sha = self.gaps_store.run_info(repo_id)
+        status.edge_count = edge_count
+        status.gap_count = self.gaps_store.count(repo_id)
+        status.gaps_computed_at = computed_at
+        status.gaps_commit_sha = gaps_sha
         return status
+
+    def gaps(
+        self,
+        repo_id: str,
+        *,
+        family: str | None = None,
+        gap_type: str | None = None,
+        min_severity: str | None = None,
+        path_prefix: str | None = None,
+        sort: str = "score",
+        limit: int = 50,
+        offset: int = 0,
+    ) -> GapPage:
+        """Return ranked, filtered gaps for a READY repo (raises if not found/ready)."""
+        self._require_ready(repo_id)
+        return self.gaps_store.query(
+            repo_id, family=family, gap_type=gap_type, min_severity=min_severity,
+            path_prefix=path_prefix, sort=sort, limit=limit, offset=offset,
+        )
 
     def list_indexed(self) -> list[RepoRecord]:
         """List all registered repos."""

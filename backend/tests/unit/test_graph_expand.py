@@ -55,7 +55,10 @@ def test_expand_node_cap():
 
 def test_ranker_dedupes_vector_wins():
     seeds = [{"id": "x", "score": 0.5, "via": "vector"}]
-    expanded = [{"id": "x", "score": 0.9, "via": "graph"}, {"id": "y", "score": 0.3, "via": "graph"}]
+    expanded = [
+        {"id": "x", "score": 0.9, "via": "graph"},
+        {"id": "y", "score": 0.3, "via": "graph"},
+    ]
     ranked = rank_hits(seeds, expanded)
     by_id = {h["id"]: h for h in ranked}
     assert by_id["x"]["via"] == "vector"  # vector seed preserved despite lower score

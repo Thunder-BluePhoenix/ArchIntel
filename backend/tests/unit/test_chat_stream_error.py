@@ -16,7 +16,9 @@ from archintel.core.retrieval.retriever import RetrievedContext
 class _StubRetriever:
     """Returns a fixed context without touching Chroma/embeddings."""
 
-    def retrieve(self, repo_id: str, query: str, top_k: int) -> RetrievedContext:
+    def retrieve(
+        self, repo_id: str, query: str, top_k: int, *, expand_hops: int = 1
+    ) -> RetrievedContext:
         from archintel.core.models.chat import Citation
 
         block = "[chunk:c1] app.f · function · app/f.py:1-3 · via=vector\n```\ndef f(): ...\n```"

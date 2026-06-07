@@ -7,11 +7,13 @@ Graphing and gap detection (Phase 3) are skipped. Each stage updates the registr
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 
 import structlog
 
 from archintel.core.chunking.registry import default_chunkers, pick_chunker
+from archintel.core.gaps.runner import run_detectors
 from archintel.core.graph.builder import build_call_graph
 from archintel.core.graph.store import GraphStore
 from archintel.core.ids import make_repo_id
@@ -23,6 +25,7 @@ from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
 from archintel.core.providers.base import EmbeddingProvider
 from archintel.core.retrieval.embedding_text import build_embedding_text
 from archintel.core.store.chroma import ChromaStore
+from archintel.core.store.gapstore import GapStore
 from archintel.core.store.registry import RepoRegistry
 
 log = structlog.get_logger(__name__)
@@ -40,6 +43,7 @@ class IngestionPipeline:
         cloner: Cloner,
         discovery: Discovery,
         graph: GraphStore,
+        gaps: GapStore,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
     ) -> None:
@@ -49,6 +53,7 @@ class IngestionPipeline:
         self._cloner = cloner
         self._discovery = discovery
         self._graph = graph
+        self._gaps = gaps
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
 
@@ -175,6 +180,17 @@ class IngestionPipeline:
                 repo_id=repo_id, total=len(chunks), changed=len(to_upsert),
                 unchanged=len(chunks) - len(to_upsert), removed=len(removed),
             )
+
+            # ── detecting gaps: negative retrieval over the indexed structure (docs/06 §6.5) ──
+            self._registry.set_progress(
+                repo_id, RepoState.DETECTING_GAPS,
+                STATE_PROGRESS[RepoState.DETECTING_GAPS], "detecting gaps",
+            )
+            gaps = run_detectors(repo_id, chunks)
+            self._gaps.replace_repo(
+                repo_id, gaps, computed_at=int(time.time()), commit_sha=cloned.commit_sha
+            )
+            log.info("ingest.gaps", repo_id=repo_id, gaps=len(gaps))
 
             # ── finalize ──
             languages = Counter(c.language.value for c in chunks)

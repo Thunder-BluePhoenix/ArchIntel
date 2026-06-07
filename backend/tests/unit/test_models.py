@@ -23,11 +23,11 @@ def test_index_request_defaults():
     assert req.ref is None and req.force_reindex is False
 
 
-def test_chat_request_defaults_phase0():
+def test_chat_request_defaults():
     req = ChatRequest(repo_id="r1", message="hi")
     assert req.top_k == 12
-    assert req.expand_hops == 0  # graph expansion is Phase 3
-    assert req.include_gaps is False
+    assert req.expand_hops == 1   # call-graph expansion on by default (Phase 3)
+    assert req.include_gaps is True
     assert req.stream is False
 
 

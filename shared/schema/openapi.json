@@ -27,7 +27,7 @@
       "ChatRequest": {
         "properties": {
           "expand_hops": {
-            "default": 0,
+            "default": 1,
             "title": "Expand Hops",
             "type": "integer"
           },
@@ -39,7 +39,7 @@
             "type": "array"
           },
           "include_gaps": {
-            "default": false,
+            "default": true,
             "title": "Include Gaps",
             "type": "boolean"
           },
@@ -133,6 +133,274 @@
         "title": "ChunkView",
         "type": "object"
       },
+      "Gap": {
+        "properties": {
+          "confidence": {
+            "default": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "detected_at": {
+            "default": 0,
+            "title": "Detected At",
+            "type": "integer"
+          },
+          "detector": {
+            "default": "",
+            "title": "Detector",
+            "type": "string"
+          },
+          "detector_version": {
+            "default": 1,
+            "title": "Detector Version",
+            "type": "integer"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/GapEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "family": {
+            "$ref": "#/components/schemas/GapFamily"
+          },
+          "gap_id": {
+            "title": "Gap Id",
+            "type": "string"
+          },
+          "impact": {
+            "default": 0.0,
+            "title": "Impact",
+            "type": "number"
+          },
+          "primary_chunk_id": {
+            "title": "Primary Chunk Id",
+            "type": "string"
+          },
+          "recency_factor": {
+            "default": 0.0,
+            "title": "Recency Factor",
+            "type": "number"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/GapType"
+          },
+          "type_weight": {
+            "default": 0.0,
+            "title": "Type Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "gap_id",
+          "repo_id",
+          "type",
+          "family",
+          "severity",
+          "score",
+          "title",
+          "detail",
+          "primary_chunk_id"
+        ],
+        "title": "Gap",
+        "type": "object"
+      },
+      "GapEvidence": {
+        "properties": {
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "end_line": {
+            "title": "End Line",
+            "type": "integer"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "related_chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Chunk Id"
+          },
+          "snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snippet"
+          },
+          "start_line": {
+            "title": "Start Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "file",
+          "start_line",
+          "end_line"
+        ],
+        "title": "GapEvidence",
+        "type": "object"
+      },
+      "GapFamily": {
+        "enum": [
+          "coverage",
+          "consistency",
+          "staleness"
+        ],
+        "title": "GapFamily",
+        "type": "string"
+      },
+      "GapType": {
+        "enum": [
+          "untested",
+          "undocumented",
+          "orphan",
+          "no_error_handling",
+          "docstring_drift",
+          "doc_code_drift",
+          "test_code_drift",
+          "contract_drift",
+          "stale_doc",
+          "stale_neighborhood",
+          "stale_test"
+        ],
+        "title": "GapType",
+        "type": "string"
+      },
+      "GapsResponse": {
+        "description": "GET /repo-gaps envelope (docs/05 \u00a75.5, docs/09 \u00a79.5.3).",
+        "properties": {
+          "counts_by_family": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Family",
+            "type": "object"
+          },
+          "counts_by_severity": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Severity",
+            "type": "object"
+          },
+          "freshness_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Note"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "gaps_commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps Commit Sha"
+          },
+          "gaps_computed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps Computed At"
+          },
+          "index_age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Age Days"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repo_id",
+          "total"
+        ],
+        "title": "GapsResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -222,6 +490,11 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "edge_count": {
+            "default": 0,
+            "title": "Edge Count",
+            "type": "integer"
+          },
           "error": {
             "anyOf": [
               {
@@ -232,6 +505,33 @@
               }
             ],
             "title": "Error"
+          },
+          "gap_count": {
+            "default": 0,
+            "title": "Gap Count",
+            "type": "integer"
+          },
+          "gaps_commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps Commit Sha"
+          },
+          "gaps_computed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gaps Computed At"
           },
           "progress": {
             "default": 0.0,
@@ -263,6 +563,17 @@
         ],
         "title": "RepoStatus",
         "type": "object"
+      },
+      "Severity": {
+        "enum": [
+          "info",
+          "low",
+          "medium",
+          "high",
+          "critical"
+        ],
+        "title": "Severity",
+        "type": "string"
       },
       "ValidationError": {
         "properties": {
@@ -454,6 +765,153 @@
           }
         },
         "summary": "Index Repo"
+      }
+    },
+    "/api/v1/repo-gaps/{repo_id}": {
+      "get": {
+        "description": "Return ranked gaps with freshness metadata (raises 404/409 via handlers).",
+        "operationId": "repo_gaps_api_v1_repo_gaps__repo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "coverage|consistency|staleness",
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "coverage|consistency|staleness",
+              "title": "Family"
+            }
+          },
+          {
+            "description": "specific GapType",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "specific GapType",
+              "title": "Type"
+            }
+          },
+          {
+            "description": "minimum severity",
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "minimum severity",
+              "title": "Severity"
+            }
+          },
+          {
+            "description": "filter to a file/dir prefix",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "filter to a file/dir prefix",
+              "title": "Path"
+            }
+          },
+          {
+            "description": "score|severity|recency",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "score",
+              "description": "score|severity|recency",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repo Gaps"
       }
     },
     "/api/v1/repo-status/{repo_id}": {

@@ -12,6 +12,14 @@ from archintel.core.models.chat import (
 )
 from archintel.core.models.chunk import Chunk, ChunkType, Language
 from archintel.core.models.chunkview import ChunkView
+from archintel.core.models.gap import (
+    Gap,
+    GapEvidence,
+    GapFamily,
+    GapsResponse,
+    GapType,
+    Severity,
+)
 from archintel.core.models.provider import (
     Completion,
     CompletionChunk,
@@ -34,7 +42,13 @@ __all__ = [
     "Chunk",
     "ChunkType",
     "ChunkView",
+    "Gap",
+    "GapEvidence",
+    "GapFamily",
+    "GapType",
+    "GapsResponse",
     "Language",
+    "Severity",
     "Completion",
     "CompletionChunk",
     "EmbeddingResult",

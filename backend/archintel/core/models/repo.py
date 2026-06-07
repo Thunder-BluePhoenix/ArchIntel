@@ -70,4 +70,8 @@ class RepoStatus(BaseModel):
     progress: float = 0.0
     step_detail: str | None = None
     chunk_count: int = 0
+    edge_count: int = 0                   # Phase 3 call graph
+    gap_count: int = 0                    # Phase 3 negative retrieval
+    gaps_computed_at: int | None = None   # docs/09 §9.5.3
+    gaps_commit_sha: str | None = None
     error: str | None = None
