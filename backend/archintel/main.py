@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from archintel import __version__
 from archintel.api import (
     routes_chat,
+    routes_chunks,
     routes_health,
     routes_index,
     routes_status,
@@ -70,7 +71,7 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
 
-    for module in (routes_health, routes_index, routes_status, routes_chat):
+    for module in (routes_health, routes_index, routes_status, routes_chat, routes_chunks):
         app.include_router(module.router, prefix=API_PREFIX)
 
     return app

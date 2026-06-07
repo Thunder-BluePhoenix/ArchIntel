@@ -4,6 +4,7 @@
 import type {
   ChatRequest,
   ChatResponse,
+  ChunkView,
   IndexRequest,
   IndexResponse,
   RepoStatus,
@@ -53,6 +54,12 @@ export const api = {
 
   repoStatus(repoId: string): Promise<RepoStatus> {
     return request<RepoStatus>(`/repo-status/${encodeURIComponent(repoId)}`);
+  },
+
+  getChunk(repoId: string, chunkId: string): Promise<ChunkView> {
+    return request<ChunkView>(
+      `/chunks/${encodeURIComponent(repoId)}/${encodeURIComponent(chunkId)}`,
+    );
   },
 
   // Non-streaming chat (the streaming path lives in lib/sse.ts).

@@ -79,6 +79,18 @@ export type ChatStreamEvent =
   | { event: "error"; data: { message: string; partial?: string; type?: string } }
   | { event: "done"; data: ChatResponse };
 
+export interface ChunkView {
+  chunk_id: string;
+  repo_id: string;
+  file: string;
+  symbol_path: string;
+  type: string;
+  language: string;
+  start_line: number;
+  end_line: number;
+  code: string;
+}
+
 export interface ApiError {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }

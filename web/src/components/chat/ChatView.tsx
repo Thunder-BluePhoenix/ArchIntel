@@ -15,7 +15,7 @@ export function ChatView({ repoId, repoLabel }: { repoId: string; repoLabel: str
       </header>
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto h-full max-w-3xl">
-          <MessageList turns={turns} />
+          <MessageList turns={turns} repoId={repoId} />
         </div>
       </div>
       <div className="mx-auto w-full max-w-3xl">

@@ -58,6 +58,18 @@ export interface Chunk {
 
 export type ChunkType = "module" | "class" | "function" | "method" | "test" | "doc";
 
+export interface ChunkView {
+  chunk_id: string;
+  repo_id: string;
+  file: string;
+  symbol_path: string;
+  type: string;
+  language: string;
+  start_line: number;
+  end_line: number;
+  code: string;
+}
+
 export interface Citation {
   chunk_id: string;
   file: string;

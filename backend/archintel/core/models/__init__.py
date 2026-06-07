@@ -11,6 +11,7 @@ from archintel.core.models.chat import (
     Citation,
 )
 from archintel.core.models.chunk import Chunk, ChunkType, Language
+from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.provider import (
     Completion,
     CompletionChunk,
@@ -32,6 +33,7 @@ __all__ = [
     "Citation",
     "Chunk",
     "ChunkType",
+    "ChunkView",
     "Language",
     "Completion",
     "CompletionChunk",

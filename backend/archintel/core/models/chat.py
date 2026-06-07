@@ -18,8 +18,8 @@ class ChatRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list)
     provider: str | None = None
     top_k: int = 12
-    expand_hops: int = 0          # graph expansion arrives in Phase 3
-    include_gaps: bool = False    # gap injection arrives in Phase 3
+    expand_hops: int = 1          # call-graph expansion (Phase 3); 0 disables
+    include_gaps: bool = True     # gap injection (Phase 3D)
     stream: bool = False
 
 

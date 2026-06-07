@@ -3,7 +3,7 @@
 import type { ChatTurn } from "@/lib/hooks";
 import { CitationCard } from "@/components/chat/CitationCard";
 
-export function MessageList({ turns }: { turns: ChatTurn[] }) {
+export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: string }) {
   if (turns.length === 0) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-neutral-600">
@@ -32,7 +32,7 @@ export function MessageList({ turns }: { turns: ChatTurn[] }) {
             {turn.role === "assistant" && turn.citations && turn.citations.length > 0 && (
               <div className="mt-3 grid gap-1.5">
                 {turn.citations.map((c, idx) => (
-                  <CitationCard key={c.chunk_id} citation={c} index={idx} />
+                  <CitationCard key={c.chunk_id} citation={c} index={idx} repoId={repoId} />
                 ))}
               </div>
             )}

@@ -27,7 +27,9 @@ class ChatOrchestrator:
         self, req: ChatRequest, repo_name: str, commit_sha: str
     ) -> tuple[str, list[Citation]]:
         """Run retrieval and build the user-turn prompt."""
-        ctx = self._retriever.retrieve(req.repo_id, req.message, req.top_k)
+        ctx = self._retriever.retrieve(
+            req.repo_id, req.message, req.top_k, expand_hops=req.expand_hops
+        )
         prompt = build_chat_prompt(
             repo_name=repo_name,
             commit_sha=commit_sha,

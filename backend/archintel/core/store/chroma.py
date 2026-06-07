@@ -121,6 +121,21 @@ class ChromaStore:
         got = col.get(include=[])  # ids are always returned
         return set(got.get("ids", []) or [])
 
+    def get_chunk(self, repo_id: str, chunk_id: str) -> dict[str, Any] | None:
+        """Fetch one chunk's document + metadata by id, or None if absent."""
+        col = self._collection(repo_id)
+        got = col.get(ids=[chunk_id], include=["documents", "metadatas"])
+        ids = got.get("ids", []) or []
+        if not ids:
+            return None
+        docs = got.get("documents", []) or []
+        metas = got.get("metadatas", []) or []
+        return {
+            "id": ids[0],
+            "document": docs[0] if docs else "",
+            "metadata": metas[0] if metas else {},
+        }
+
     def delete_chunks(self, repo_id: str, ids: list[str]) -> None:
         """Delete specific chunk_ids from a repo's collection (removed on re-index)."""
         if not ids:

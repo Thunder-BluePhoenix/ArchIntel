@@ -72,7 +72,8 @@ def render_block(hit: dict) -> tuple[str, Citation]:
     ctype = meta.get("type", "module")
     language = meta.get("language", "")
     score = float(hit.get("score", 0.0))
-    header = f"[chunk:{cid}] {symbol_path}  ·  {ctype}  ·  {path}:{start}-{end}  ·  via=vector"
+    via = hit.get("via", "vector")
+    header = f"[chunk:{cid}] {symbol_path}  ·  {ctype}  ·  {path}:{start}-{end}  ·  via={via}"
     block = f"{header}\n```{_fence_language(language)}\n{hit.get('document', '')}\n```"
     citation = Citation(
         chunk_id=cid,
@@ -81,7 +82,7 @@ def render_block(hit: dict) -> tuple[str, Citation]:
         end_line=end,
         symbol_path=symbol_path,
         score=round(score, 4),
-        via="vector",
+        via=via if via in ("vector", "graph", "gap") else "vector",
     )
     return block, citation
 

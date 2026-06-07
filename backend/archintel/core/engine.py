@@ -15,6 +15,7 @@ from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
+from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.repo import RepoRecord, RepoStatus
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.providers.factory import build_embedder, build_llm
@@ -30,6 +31,10 @@ class RepoNotFoundError(Exception):
 
 class RepoNotReadyError(Exception):
     """Raised when a repo exists but is not yet READY."""
+
+
+class ChunkNotFoundError(Exception):
+    """Raised when a chunk_id is not present in a repo's collection."""
 
 
 class ArchIntelEngine:
@@ -62,7 +67,7 @@ class ArchIntelEngine:
             graph=self.graph,
             chunk_window_lines=settings.chunk_window_lines,
         )
-        self._retriever = Retriever(self.chroma, self.embedder)
+        self._retriever = Retriever(self.chroma, self.embedder, self.graph)
         self._chat = ChatOrchestrator(self._retriever, self.llm)
 
     # ── identity ──
@@ -95,6 +100,26 @@ class ArchIntelEngine:
     def list_indexed(self) -> list[RepoRecord]:
         """List all registered repos."""
         return self.registry.list_all()
+
+    def get_chunk(self, repo_id: str, chunk_id: str) -> ChunkView:
+        """Fetch a single chunk for citation drill-down (docs/05 §5.7)."""
+        if self.registry.get(repo_id) is None:
+            raise RepoNotFoundError(repo_id)
+        hit = self.chroma.get_chunk(repo_id, chunk_id)
+        if hit is None:
+            raise ChunkNotFoundError(chunk_id)
+        meta = hit.get("metadata", {}) or {}
+        return ChunkView(
+            chunk_id=hit["id"],
+            repo_id=repo_id,
+            file=meta.get("path", ""),
+            symbol_path=meta.get("symbol_path", ""),
+            type=meta.get("type", ""),
+            language=meta.get("language", ""),
+            start_line=int(meta.get("start_line", 0) or 0),
+            end_line=int(meta.get("end_line", 0) or 0),
+            code=hit.get("document", "") or "",
+        )
 
     # ── chat ──
     def _require_ready(self, repo_id: str) -> RepoRecord:

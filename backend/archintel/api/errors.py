@@ -6,7 +6,11 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from archintel.core.engine import RepoNotFoundError, RepoNotReadyError
+from archintel.core.engine import (
+    ChunkNotFoundError,
+    RepoNotFoundError,
+    RepoNotReadyError,
+)
 from archintel.core.providers.base import (
     NonRetryableProviderError,
     RetryableProviderError,
@@ -42,6 +46,14 @@ def install_error_handlers(app: FastAPI) -> None:
             status_code=409,
             content=_envelope("repo_not_ready", "Repository is not READY yet",
                               {"repo_id": str(exc)}),
+        )
+
+    @app.exception_handler(ChunkNotFoundError)
+    async def _chunk_not_found(_: Request, exc: ChunkNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content=_envelope("chunk_not_found", "Chunk not found",
+                              {"chunk_id": str(exc)}),
         )
 
     @app.exception_handler(NonRetryableProviderError)
