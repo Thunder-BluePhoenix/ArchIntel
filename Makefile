@@ -61,8 +61,8 @@ test-unit: ## Run unit tests only
 test-integration: ## Run integration tests only
 	cd backend && ../$(VENV)/bin/pytest tests/integration
 
-eval: ## Run the eval framework (doc 11) — lands in Phase 1/3
-	@echo "eval harness lands in Phase 1/3 (scripts/eval_*.py)"
+eval: ## Run the gap-detector eval harness (doc 11 §11.5)
+	$(PY) scripts/eval_gaps.py
 
 bench: ## Run performance benchmarks (doc 27) — lands in Phase 1/3
 	@echo "bench harness lands in Phase 1/3 (scripts/bench_*.py)"
