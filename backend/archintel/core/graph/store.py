@@ -144,3 +144,36 @@ class GraphStore:
                 "SELECT * FROM nodes WHERE repo_id=? AND chunk_id=?", (repo_id, chunk_id)
             ).fetchone()
         return dict(row) if row else None
+
+    def all_nodes(self, repo_id: str) -> list[dict]:
+        """All node rows for a repo (for graph export)."""
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM nodes WHERE repo_id=?", (repo_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def all_edges(self, repo_id: str) -> list[dict]:
+        """All edge rows for a repo (for graph export)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT source_id, target_id, kind, confidence, external, weight "
+                "FROM edges WHERE repo_id=?",
+                (repo_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def find_by_symbol(self, repo_id: str, symbol_path: str) -> str | None:
+        """Resolve a symbol_path (or its short suffix) to a chunk_id, or None."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT chunk_id FROM nodes WHERE repo_id=? AND symbol_path=?",
+                (repo_id, symbol_path),
+            ).fetchone()
+            if row:
+                return row["chunk_id"]
+            # fall back to a suffix match (e.g. "Flask.dispatch_request")
+            row = conn.execute(
+                "SELECT chunk_id FROM nodes WHERE repo_id=? AND symbol_path LIKE ? "
+                "ORDER BY centrality DESC LIMIT 1",
+                (repo_id, f"%{symbol_path}"),
+            ).fetchone()
+        return row["chunk_id"] if row else None

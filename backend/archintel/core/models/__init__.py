@@ -20,6 +20,7 @@ from archintel.core.models.gap import (
     GapType,
     Severity,
 )
+from archintel.core.models.graph import GraphEdge, GraphNode, GraphSlice
 from archintel.core.models.health import (
     HealthDragger,
     HealthReport,
@@ -54,6 +55,9 @@ __all__ = [
     "GapFamily",
     "GapType",
     "GapsResponse",
+    "GraphEdge",
+    "GraphNode",
+    "GraphSlice",
     "HealthDragger",
     "HealthReport",
     "HealthScore",

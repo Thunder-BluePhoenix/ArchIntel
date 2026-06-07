@@ -6,6 +6,7 @@ import type {
   ChatResponse,
   ChunkView,
   GapsResponse,
+  GraphSlice,
   HealthReport,
   IndexRequest,
   IndexResponse,
@@ -66,6 +67,19 @@ export const api = {
 
   repoHealth(repoId: string): Promise<HealthReport> {
     return request<HealthReport>(`/repo-health/${encodeURIComponent(repoId)}`);
+  },
+
+  repoGraph(
+    repoId: string,
+    params: { level?: string; focus?: string; depth?: number; direction?: string; maxNodes?: number } = {},
+  ): Promise<GraphSlice> {
+    const qs = new URLSearchParams();
+    qs.set("level", params.level ?? "module");
+    if (params.focus) qs.set("focus", params.focus);
+    if (params.depth) qs.set("depth", String(params.depth));
+    if (params.direction) qs.set("direction", params.direction);
+    qs.set("max_nodes", String(params.maxNodes ?? 400));
+    return request<GraphSlice>(`/repo-graph/${encodeURIComponent(repoId)}?${qs.toString()}`);
   },
 
   repoGaps(

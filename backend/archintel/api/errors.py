@@ -11,6 +11,7 @@ from archintel.core.engine import (
     RepoNotFoundError,
     RepoNotReadyError,
 )
+from archintel.core.graph.slice import GraphFocusNotFound
 from archintel.core.providers.base import (
     NonRetryableProviderError,
     RetryableProviderError,
@@ -54,6 +55,14 @@ def install_error_handlers(app: FastAPI) -> None:
             status_code=404,
             content=_envelope("chunk_not_found", "Chunk not found",
                               {"chunk_id": str(exc)}),
+        )
+
+    @app.exception_handler(GraphFocusNotFound)
+    async def _focus_not_found(_: Request, exc: GraphFocusNotFound) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content=_envelope("focus_not_found", "Graph focus symbol not found",
+                              {"focus": str(exc)}),
         )
 
     @app.exception_handler(NonRetryableProviderError)

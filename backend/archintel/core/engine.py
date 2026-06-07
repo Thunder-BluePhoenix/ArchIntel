@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from archintel.config import Settings
+from archintel.core.graph.slice import build_slice
 from archintel.core.graph.store import GraphStore
 from archintel.core.health.report import build_health_report
 from archintel.core.ingestion.cloner import Cloner
@@ -17,6 +18,7 @@ from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunkview import ChunkView
+from archintel.core.models.graph import GraphSlice
 from archintel.core.models.health import HealthReport
 from archintel.core.models.repo import RepoRecord, RepoStatus
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
@@ -134,6 +136,23 @@ class ArchIntelEngine:
         """Return the latest health score + trend + top draggers (docs/17 §17.5)."""
         self._require_ready(repo_id)
         return build_health_report(repo_id, self.health_store, self.gaps_store)
+
+    def graph_slice(
+        self,
+        repo_id: str,
+        *,
+        level: str = "module",
+        focus: str | None = None,
+        depth: int = 2,
+        direction: str = "both",
+        max_nodes: int = 500,
+    ) -> GraphSlice:
+        """Return a module- or symbol-level graph slice for visualization (docs/05 §5.6)."""
+        self._require_ready(repo_id)
+        return build_slice(
+            self.graph, repo_id, level=level, focus=focus, depth=depth,
+            direction=direction, max_nodes=max_nodes,
+        )
 
     def list_indexed(self) -> list[RepoRecord]:
         """List all registered repos."""

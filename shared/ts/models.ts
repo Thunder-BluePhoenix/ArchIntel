@@ -148,6 +148,42 @@ export interface GapsResponse {
   freshness_note?: string | null;
 }
 
+export interface GraphEdge {
+  source: string;
+  target: string;
+  kind?: string;
+  confidence?: number;
+  external?: boolean;
+  weight?: number;
+}
+
+export interface GraphNode {
+  id: string;
+  name: string;
+  symbol_path: string;
+  file: string;
+  type: string;
+  language?: string;
+  is_exported?: boolean;
+  is_entrypoint?: boolean;
+  has_test?: boolean;
+  in_degree?: number;
+  out_degree?: number;
+  centrality?: number;
+  module?: string | null;
+}
+
+export interface GraphSlice {
+  repo_id: string;
+  level?: "symbol" | "module";
+  focus?: string | null;
+  depth?: number | null;
+  nodes?: GraphNode[];
+  edges?: GraphEdge[];
+  truncated?: boolean;
+  stats?: Record<string, number>;
+}
+
 export interface HTTPValidationError {
   detail?: ValidationError[];
 }

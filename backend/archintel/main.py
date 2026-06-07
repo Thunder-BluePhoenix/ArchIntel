@@ -18,6 +18,7 @@ from archintel.api import (
     routes_chat,
     routes_chunks,
     routes_gaps,
+    routes_graph,
     routes_health,
     routes_index,
     routes_repohealth,
@@ -75,7 +76,7 @@ def create_app() -> FastAPI:
 
     for module in (
         routes_health, routes_index, routes_status, routes_chat, routes_chunks,
-        routes_gaps, routes_repohealth,
+        routes_gaps, routes_repohealth, routes_graph,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
 

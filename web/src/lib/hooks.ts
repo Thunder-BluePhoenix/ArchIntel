@@ -32,6 +32,24 @@ export function useIndexRepo() {
   });
 }
 
+/** Fetch a graph slice for visualization (docs/05 §5.6). */
+export function useGraph(
+  repoId: string,
+  params: { level: string; focus?: string; depth?: number; direction?: string },
+) {
+  return useQuery({
+    queryKey: ["repo-graph", repoId, params.level, params.focus ?? "", params.depth ?? 2, params.direction ?? "both"],
+    queryFn: () =>
+      api.repoGraph(repoId, {
+        level: params.level,
+        focus: params.focus || undefined,
+        depth: params.depth,
+        direction: params.direction,
+      }),
+    enabled: !!repoId,
+  });
+}
+
 /** Fetch the repo health report (docs/17). */
 export function useHealth(repoId: string) {
   return useQuery({
