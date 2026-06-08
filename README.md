@@ -81,7 +81,7 @@ Full prerequisites, per-interface dev loops, and troubleshooting are in [docs/23
 
 - **Web app** — Next.js frontend + FastAPI backend. Primary experience. ✅ built (Phase 2–4)
 - **Chrome extension** — MV3 side-panel chat about the repo you're viewing on github.com, with an offline cache. ✅ built (Phase 5)
-- **CLI** — `archintel index <url>` / `archintel chat <repo>` for terminal-native workflows. ⬜ Phase 6
+- **CLI** — `archintel index <url>` / `archintel chat <repo>` for terminal-native workflows; dual-mode (HTTP **or** in-process, no server). ✅ built (Phase 6)
 
 ## Core stack
 

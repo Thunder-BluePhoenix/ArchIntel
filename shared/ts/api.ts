@@ -19,4 +19,5 @@ export const API_OPERATIONS: ApiOperation[] = [
   { id: "repo_health_api_v1_repo_health__repo_id__get", method: "GET", path: "/api/v1/repo-health/{repo_id}" },
   { id: "repo_health_badge_api_v1_repo_health__repo_id__badge_get", method: "GET", path: "/api/v1/repo-health/{repo_id}/badge" },
   { id: "repo_status_api_v1_repo_status__repo_id__get", method: "GET", path: "/api/v1/repo-status/{repo_id}" },
+  { id: "list_repos_api_v1_repos_get", method: "GET", path: "/api/v1/repos" },
 ];

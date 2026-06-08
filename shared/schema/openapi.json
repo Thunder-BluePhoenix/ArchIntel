@@ -938,6 +938,93 @@
         "title": "RepoCostReport",
         "type": "object"
       },
+      "RepoRecord": {
+        "properties": {
+          "chunk_count": {
+            "default": 0,
+            "title": "Chunk Count",
+            "type": "integer"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "embedding_model": {
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "indexed_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexed At"
+          },
+          "languages": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Languages",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "repo_url": {
+            "title": "Repo Url",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RepoState",
+            "default": "queued"
+          }
+        },
+        "required": [
+          "repo_id",
+          "repo_url",
+          "owner",
+          "name",
+          "ref",
+          "embedding_model"
+        ],
+        "title": "RepoRecord",
+        "type": "object"
+      },
       "RepoState": {
         "enum": [
           "queued",
@@ -1750,6 +1837,29 @@
           }
         },
         "summary": "Repo Status"
+      }
+    },
+    "/api/v1/repos": {
+      "get": {
+        "description": "Return all registered repos (most-recently-indexed first).",
+        "operationId": "list_repos_api_v1_repos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepoRecord"
+                  },
+                  "title": "Response List Repos Api V1 Repos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Repos"
       }
     }
   }

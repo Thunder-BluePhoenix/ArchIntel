@@ -36,6 +36,12 @@ def test_index_then_chat_end_to_end(engine: ArchIntelEngine, sample_repo):
     assert all(c.file for c in resp.citations)
 
 
+def test_list_indexed_returns_repo(engine: ArchIntelEngine, sample_repo):
+    """Backs GET /repos (used by the CLI api-mode resolver)."""
+    rec = engine.index(str(sample_repo))
+    assert any(r.repo_id == rec.repo_id for r in engine.list_indexed())
+
+
 def test_index_is_idempotent_reuse(engine: ArchIntelEngine, sample_repo):
     first = engine.index(str(sample_repo))
     # second call returns the existing READY record without re-running the pipeline

@@ -5,8 +5,8 @@ PY := $(VENV)/bin/python
 PIP := uv pip
 BACKEND_PORT ?= 8000
 
-.PHONY: help setup hooks backend index web extension stack stack-local down \
-        test test-backend test-unit test-integration eval bench \
+.PHONY: help setup hooks backend index web extension cli stack stack-local down \
+        test test-backend test-cli test-unit test-integration eval bench \
         lint format typecheck layercheck migrate gen-types build docker-build tracker clean
 
 help: ## Show this help
@@ -41,6 +41,10 @@ extension: ## Build the Chrome extension (MV3) → extension/dist
 	cd extension && npm install && npm run build
 	@echo "Load unpacked: chrome://extensions → Developer mode → Load unpacked → extension/dist"
 
+cli: ## Install the CLI (editable) into the venv → `archintel`
+	$(PIP) install -e cli/
+	@echo "Try: archintel index <url-or-path>  ·  archintel chat <repo> \"…\"  (add --api URL for server mode)"
+
 stack: ## docker compose up -d (backend + embedded Chroma)
 	docker compose up -d
 
@@ -55,6 +59,9 @@ test: test-backend ## Run all tests
 
 test-backend: ## Run the backend test suite (writes .report.json)
 	cd backend && ../$(VENV)/bin/pytest --json-report --json-report-file=../.report.json
+
+test-cli: ## Run the CLI unit tests
+	$(VENV)/bin/pytest cli/tests -q
 
 test-unit: ## Run unit tests only
 	cd backend && ../$(VENV)/bin/pytest tests/unit
