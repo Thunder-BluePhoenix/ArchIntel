@@ -59,6 +59,8 @@ class Settings(BaseSettings):
 
     # ── GitHub ──
     github_token: str = ""
+    # ── Webhooks (docs/18) ──
+    github_webhook_secret: str = ""   # HMAC-SHA256 secret; required to accept signed pushes
 
     # ── Retrieval ──
     default_top_k: int = 12

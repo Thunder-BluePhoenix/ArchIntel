@@ -64,6 +64,7 @@ def collect_model_schemas() -> dict[str, Any]:
         m.GraphSlice, m.GraphNode, m.GraphEdge,
         m.CostSummary, m.RepoCostReport, m.CostBucket,
         m.ProvidersInfo, m.ProviderInfo,
+        m.DiffChatRequest, m.DiffChatResponse, m.DiffStats, m.BlastRadius, m.GapDelta,
     ]
     collected: dict[str, Any] = {}
     for model in curated:

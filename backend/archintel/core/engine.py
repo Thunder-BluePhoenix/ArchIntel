@@ -20,6 +20,7 @@ from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
+from archintel.core.models.diff import DiffChatRequest, DiffChatResponse
 from archintel.core.models.graph import GraphSlice
 from archintel.core.models.health import HealthReport
 from archintel.core.models.provider import ProviderInfo, ProvidersInfo
@@ -278,6 +279,60 @@ class ArchIntelEngine:
             req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
         ):
             yield event
+
+    # ── diff-aware chat (docs/16, Phase 9) ──
+    def diff_chat(self, req: DiffChatRequest) -> DiffChatResponse:
+        """Answer a question about a change: overlay diff → blast radius + gap delta → answer."""
+        from archintel.core.diff import answer as diff_answer
+        from archintel.core.diff import blast as diff_blast
+        from archintel.core.diff import gapdelta as diff_gapdelta
+        from archintel.core.diff import overlay as diff_overlay
+        from archintel.core.diff import parser as diff_parser
+        from archintel.core.models.diff import DiffChatResponse
+
+        record = self._require_ready(req.repo_id)
+        diff_text, head_files = self._resolve_diff(req, record)
+        file_diffs = diff_parser.parse_unified_diff(diff_text)
+        base_nodes = self.graph.all_nodes(req.repo_id)
+        overlay = diff_overlay.build_overlay(req.repo_id, file_diffs, base_nodes, head_files)
+        blast = diff_blast.blast_radius(self.graph, req.repo_id, overlay.affected_base_ids)
+        base_gaps = self.gaps_store.query(req.repo_id, limit=1000).gaps
+        gap_delta = diff_gapdelta.compute_gap_delta(req.repo_id, overlay, base_gaps, self.graph)
+        text, citations, provider, model, cost = diff_answer.answer_diff(
+            self.llm, self._retriever, self.meter, req.repo_id, req, overlay, blast, gap_delta,
+        )
+        return DiffChatResponse(
+            repo_id=req.repo_id, answer=text, citations=citations, diff_stats=overlay.stats,
+            blast_radius=blast, gap_delta=gap_delta, provider_used=provider, model_used=model,
+            estimated_cost_usd=cost,
+        )
+
+    def _resolve_diff(self, req: DiffChatRequest, record: RepoRecord) -> tuple[str, dict[str, str]]:
+        """Return (unified-diff text, {changed_path: head_content}). head_files empty unless
+        we can read the working tree (git base/head mode)."""
+        from archintel.core.diff import parser as diff_parser
+        from archintel.core.diff import source as diff_source
+
+        if req.diff:
+            return req.diff, {}
+        if req.pr_url:
+            parsed = diff_source.parse_pr_url(req.pr_url)
+            if parsed is None:
+                raise ValueError(f"not a PR URL: {req.pr_url}")
+            owner, name, number = parsed
+            return diff_source.fetch_pr_diff(owner, name, number, self.settings.github_token), {}
+        if req.base and req.head:
+            workdir = self._cloner.workdir(record.repo_url)
+            if workdir is None:
+                raise ValueError("repo working directory unavailable for git diff")
+            text = diff_source.git_diff(workdir, req.base, req.head)
+            head_files = {
+                fd.path: diff_source.show_file(workdir, req.head, fd.path)
+                for fd in diff_parser.parse_unified_diff(text)
+                if not fd.is_deleted
+            }
+            return text, head_files
+        raise ValueError("provide one of: diff, pr_url, or (base + head)")
 
     # ── health ──
     def health(self) -> dict[str, str]:

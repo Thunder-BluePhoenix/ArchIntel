@@ -64,6 +64,18 @@ class Cloner:
             )
         return repo_url
 
+    def workdir(self, repo_url: str) -> Path | None:
+        """Return the working directory for an already-cloned (or local) repo, else None.
+
+        Used by diff-aware chat (docs/16) to run `git diff`/`git show` without re-cloning.
+        """
+        local = Path(repo_url).expanduser()
+        if local.exists() and local.is_dir():
+            return local
+        owner, name = parse_repo_url(repo_url)
+        dest = self._cache / owner / name
+        return dest if dest.exists() else None
+
     def clone(self, repo_url: str, ref: str | None) -> ClonedRepo:
         """Clone the repo (or use a local path) and resolve the commit SHA."""
         owner, name = parse_repo_url(repo_url)

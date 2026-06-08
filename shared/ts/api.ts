@@ -12,6 +12,7 @@ export const API_OPERATIONS: ApiOperation[] = [
   { id: "get_chunk_api_v1_chunks__repo_id___chunk_id__get", method: "GET", path: "/api/v1/chunks/{repo_id}/{chunk_id}" },
   { id: "cost_repo_api_v1_cost_repo__repo_id__get", method: "GET", path: "/api/v1/cost/repo/{repo_id}" },
   { id: "cost_summary_api_v1_cost_summary_get", method: "GET", path: "/api/v1/cost/summary" },
+  { id: "diff_chat_api_v1_diff_chat_post", method: "POST", path: "/api/v1/diff-chat" },
   { id: "healthz_api_v1_healthz_get", method: "GET", path: "/api/v1/healthz" },
   { id: "index_repo_api_v1_index_repo_post", method: "POST", path: "/api/v1/index-repo" },
   { id: "providers_api_v1_providers_get", method: "GET", path: "/api/v1/providers" },
@@ -21,4 +22,5 @@ export const API_OPERATIONS: ApiOperation[] = [
   { id: "repo_health_badge_api_v1_repo_health__repo_id__badge_get", method: "GET", path: "/api/v1/repo-health/{repo_id}/badge" },
   { id: "repo_status_api_v1_repo_status__repo_id__get", method: "GET", path: "/api/v1/repo-status/{repo_id}" },
   { id: "list_repos_api_v1_repos_get", method: "GET", path: "/api/v1/repos" },
+  { id: "github_webhook_api_v1_webhooks_github_post", method: "POST", path: "/api/v1/webhooks/github" },
 ];

@@ -1,6 +1,49 @@
 {
   "components": {
     "schemas": {
+      "BlastRadius": {
+        "description": "Who is affected by the change (docs/16 \u00a716.4).",
+        "properties": {
+          "direct_callers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Direct Callers",
+            "type": "array"
+          },
+          "indirect_callers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Indirect Callers",
+            "type": "array"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "untested_callers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Untested Callers",
+            "type": "array"
+          }
+        },
+        "title": "BlastRadius",
+        "type": "object"
+      },
+      "ChangeStatus": {
+        "enum": [
+          "added",
+          "changed",
+          "deleted",
+          "unchanged"
+        ],
+        "title": "ChangeStatus",
+        "type": "string"
+      },
       "ChatMessage": {
         "properties": {
           "content": {
@@ -196,6 +239,203 @@
         "title": "CostSummary",
         "type": "object"
       },
+      "DiffChatRequest": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Url"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
+          },
+          "top_k": {
+            "default": 12,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repo_id",
+          "message"
+        ],
+        "title": "DiffChatRequest",
+        "type": "object"
+      },
+      "DiffChatResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "blast_radius": {
+            "$ref": "#/components/schemas/BlastRadius"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/DiffCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "diff_stats": {
+            "$ref": "#/components/schemas/DiffStats"
+          },
+          "estimated_cost_usd": {
+            "default": 0.0,
+            "title": "Estimated Cost Usd",
+            "type": "number"
+          },
+          "gap_delta": {
+            "$ref": "#/components/schemas/GapDelta"
+          },
+          "model_used": {
+            "default": "",
+            "title": "Model Used",
+            "type": "string"
+          },
+          "provider_used": {
+            "default": "",
+            "title": "Provider Used",
+            "type": "string"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id",
+          "answer",
+          "diff_stats",
+          "blast_radius",
+          "gap_delta"
+        ],
+        "title": "DiffChatResponse",
+        "type": "object"
+      },
+      "DiffCitation": {
+        "properties": {
+          "change_status": {
+            "$ref": "#/components/schemas/ChangeStatus",
+            "default": "unchanged"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "end_line": {
+            "title": "End Line",
+            "type": "integer"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "start_line": {
+            "title": "Start Line",
+            "type": "integer"
+          },
+          "symbol_path": {
+            "title": "Symbol Path",
+            "type": "string"
+          },
+          "via": {
+            "default": "vector",
+            "enum": [
+              "vector",
+              "graph",
+              "gap"
+            ],
+            "title": "Via",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "file",
+          "start_line",
+          "end_line",
+          "symbol_path",
+          "score"
+        ],
+        "title": "DiffCitation",
+        "type": "object"
+      },
+      "DiffStats": {
+        "properties": {
+          "additions": {
+            "default": 0,
+            "title": "Additions",
+            "type": "integer"
+          },
+          "deletions": {
+            "default": 0,
+            "title": "Deletions",
+            "type": "integer"
+          },
+          "files_changed": {
+            "default": 0,
+            "title": "Files Changed",
+            "type": "integer"
+          }
+        },
+        "title": "DiffStats",
+        "type": "object"
+      },
       "Gap": {
         "properties": {
           "confidence": {
@@ -297,6 +537,27 @@
           "primary_chunk_id"
         ],
         "title": "Gap",
+        "type": "object"
+      },
+      "GapDelta": {
+        "description": "Gaps introduced vs resolved by the change, scoped to changed files (docs/16 \u00a716.5).",
+        "properties": {
+          "introduced": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "title": "Introduced",
+            "type": "array"
+          },
+          "resolved": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "title": "Resolved",
+            "type": "array"
+          }
+        },
+        "title": "GapDelta",
         "type": "object"
       },
       "GapEvidence": {
@@ -1471,6 +1732,45 @@
         "summary": "Cost Summary"
       }
     },
+    "/api/v1/diff-chat": {
+      "post": {
+        "description": "Review a change: overlay the diff, report blast radius + gap delta, answer the question.",
+        "operationId": "diff_chat_api_v1_diff_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiffChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffChatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff Chat"
+      }
+    },
     "/api/v1/healthz": {
       "get": {
         "description": "Return overall status plus per-dependency reachability.",
@@ -1970,6 +2270,22 @@
           }
         },
         "summary": "List Repos"
+      }
+    },
+    "/api/v1/webhooks/github": {
+      "post": {
+        "operationId": "github_webhook_api_v1_webhooks_github_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Github Webhook"
       }
     }
   }
