@@ -13,7 +13,8 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    repo_id: str
+    repo_id: str = ""               # single-repo target
+    repo_group_id: str | None = None  # multi-repo group target (docs/13); takes precedence
     message: str
     history: list[ChatMessage] = Field(default_factory=list)
     provider: str | None = None
@@ -31,6 +32,8 @@ class Citation(BaseModel):
     symbol_path: str
     score: float
     via: Literal["vector", "graph", "gap"] = "vector"
+    repo_id: str | None = None    # set for multi-repo group answers (docs/13 provenance)
+    repo_name: str | None = None
 
 
 class ChatResponse(BaseModel):
