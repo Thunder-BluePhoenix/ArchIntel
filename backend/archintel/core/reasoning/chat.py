@@ -9,13 +9,15 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator
 
+from archintel.core.graph.store import GraphStore
 from archintel.core.models.chat import ChatRequest, ChatResponse, Citation
 from archintel.core.models.provider import CompletionChunk
-from archintel.core.providers.base import LLMProvider
+from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.reasoning import gap_inject
 from archintel.core.reasoning.intent import classify
 from archintel.core.reasoning.prompts import ACTIVE_SYSTEM_PROMPT, build_chat_prompt
 from archintel.core.retrieval.retriever import Retriever
+from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapStore
 
 
@@ -23,11 +25,21 @@ class ChatOrchestrator:
     """Turn a ChatRequest into a grounded answer with citations + gap awareness."""
 
     def __init__(
-        self, retriever: Retriever, llm: LLMProvider, gap_store: GapStore | None = None
+        self,
+        retriever: Retriever,
+        llm: LLMProvider,
+        gap_store: GapStore | None = None,
+        *,
+        graph: GraphStore | None = None,
+        chroma: ChromaStore | None = None,
+        embedder: EmbeddingProvider | None = None,
     ) -> None:
         self._retriever = retriever
         self._llm = llm
         self._gaps = gap_store
+        self._graph = graph
+        self._chroma = chroma
+        self._embedder = embedder
 
     def _prepare(
         self, req: ChatRequest, repo_name: str, commit_sha: str
@@ -37,11 +49,12 @@ class ChatOrchestrator:
             req.repo_id, req.message, req.top_k, expand_hops=req.expand_hops
         )
         citations = list(ctx.citations)
+        chunks_block = ctx.chunks_block
         gap_block = ""
         gaps_referenced: list[str] = []
 
         if self._gaps is not None and req.include_gaps:
-            intent = classify(req.message)
+            intent = classify(req.message, embedder=self._embedder)
             retrieved_ids = [c.chunk_id for c in ctx.citations]
             selected, confidence = gap_inject.select_gaps(
                 self._gaps, req.repo_id, retrieved_ids, intent
@@ -51,10 +64,21 @@ class ChatOrchestrator:
             gaps_referenced = injection.gap_ids
             citations.extend(injection.citations)
 
+            # gap-adjacent caller halo: show what depends on each gapped chunk (docs/09 §9.6)
+            if selected and self._graph is not None and self._chroma is not None:
+                present = {c.chunk_id for c in citations}
+                halo_blocks, halo_cites = gap_inject.caller_halo(
+                    self._graph, self._chroma, req.repo_id,
+                    [g.primary_chunk_id for g in selected], present,
+                )
+                if halo_blocks:
+                    chunks_block = f"{chunks_block}\n\n{chr(10).join(halo_blocks)}"
+                    citations.extend(halo_cites)
+
         prompt = build_chat_prompt(
             repo_name=repo_name,
             commit_sha=commit_sha,
-            chunks_block=ctx.chunks_block,
+            chunks_block=chunks_block,
             question=req.message,
             history=[m.model_dump() for m in req.history],
             gap_context_block=gap_block,

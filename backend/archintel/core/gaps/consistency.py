@@ -1,16 +1,21 @@
 """Consistency detectors (docs/06 §6.5): two sources disagree.
 
-docstring_drift (docstring ↔ signature) · doc_code_drift (docs ↔ code symbols).
-test_code_drift / contract_drift are registered as a later refinement.
+docstring_drift (docstring ↔ signature) · doc_code_drift (docs ↔ code symbols) ·
+test_code_drift (a test imports a now-absent repo symbol) ·
+contract_drift (a subclass method's signature diverges from the base it overrides).
 """
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 
 from archintel.core.gaps.base import GapContext, RawGap
+from archintel.core.graph.symbols import short_name
 from archintel.core.models.chunk import ChunkType
 from archintel.core.models.gap import GapFamily, GapType
+
+_IMPORT_FROM_RE = re.compile(r"^\s*from\s+(\S+)\s+import\s+(.+)$")
 
 # Documented-parameter patterns across common docstring styles.
 _DOC_PARAM_RES = [
@@ -109,5 +114,98 @@ class DocCodeDriftDetector:
         return out
 
 
+class ContractDriftDetector:
+    name = "consistency.contract_drift"
+    family = GapFamily.CONSISTENCY
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        """A method overriding a base-class method with a divergent param set (docs/06 §6.5)."""
+        classes_by_short: dict[str, list] = defaultdict(list)
+        methods_by_parent: dict[str, dict] = defaultdict(dict)
+        for c in ctx.chunks:
+            if c.type is ChunkType.CLASS:
+                classes_by_short[short_name(c.symbol_path)].append(c)
+            elif c.type is ChunkType.METHOD and c.parent_symbol:
+                methods_by_parent[c.parent_symbol][short_name(c.symbol_path)] = c
+
+        out: list[RawGap] = []
+        for sub in ctx.chunks:
+            if sub.type is not ChunkType.CLASS or not sub.base_classes:
+                continue
+            sub_methods = methods_by_parent.get(sub.symbol_path, {})
+            for base_ref in sub.base_classes:
+                candidates = classes_by_short.get(short_name(base_ref), [])
+                if len(candidates) != 1:
+                    continue  # external/ambiguous base → can't compare
+                base = candidates[0]
+                base_methods = methods_by_parent.get(base.symbol_path, {})
+                for mname, sub_m in sub_methods.items():
+                    base_m = base_methods.get(mname)
+                    if base_m is None or not sub_m.signature or not base_m.signature:
+                        continue
+                    if _signature_params(sub_m.signature) != _signature_params(base_m.signature):
+                        out.append(RawGap(
+                            type=GapType.CONTRACT_DRIFT,
+                            primary_chunk_id=sub_m.chunk_id,
+                            title=f"`{sub.name}.{mname}` diverges from base `{base.name}.{mname}`",
+                            detail=(f"Override signature {sub_m.signature} differs from the base "
+                                    f"{base_m.signature} — the interface contract drifted."),
+                            suggestion="Align the override's parameters with the base method.",
+                            confidence=0.6,
+                            impact=ctx.impact(sub_m),
+                            evidence=[ctx.evidence_for(sub_m, related_chunk_id=base_m.chunk_id)],
+                        ))
+        return out
+
+
+class TestCodeDriftDetector:
+    name = "consistency.test_code_drift"
+    family = GapFamily.CONSISTENCY
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        """A TEST chunk imports a name from a repo module that no longer exists (docs/06 §6.5)."""
+        repo_modules = {c.symbol_path for c in ctx.chunks if c.type is ChunkType.MODULE}
+
+        def is_repo_module(mod: str) -> bool:
+            mod = mod.lstrip(".")
+            return any(rm == mod or rm.endswith("." + mod) for rm in repo_modules)
+
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type is not ChunkType.TEST:
+                continue
+            missing: list[str] = []
+            for imp in c.imports:
+                m = _IMPORT_FROM_RE.match(imp)
+                if not m or not is_repo_module(m.group(1)):
+                    continue
+                for raw in m.group(2).split(","):
+                    nm = raw.strip().split(" as ")[0].strip().strip("()")
+                    if nm and nm != "*" and nm not in ctx.known_short_names:
+                        missing.append(nm)
+            missing = sorted(set(missing))
+            if missing:
+                names = ", ".join(f"`{n}`" for n in missing)
+                out.append(RawGap(
+                    type=GapType.TEST_CODE_DRIFT,
+                    primary_chunk_id=c.chunk_id,
+                    title=f"Test `{c.name}` imports missing symbol(s): {names}",
+                    detail=f"{c.file} imports {names} from a repo module, but they no longer "
+                           "exist (renamed/removed) — the test references stale code.",
+                    suggestion="Update the test's imports to match the current code.",
+                    confidence=0.5,
+                    impact=0.0,
+                    evidence=[ctx.evidence_for(c)],
+                ))
+        return out
+
+
 def detectors() -> list:
-    return [DocstringDriftDetector(), DocCodeDriftDetector()]
+    return [
+        DocstringDriftDetector(),
+        DocCodeDriftDetector(),
+        ContractDriftDetector(),
+        TestCodeDriftDetector(),
+    ]

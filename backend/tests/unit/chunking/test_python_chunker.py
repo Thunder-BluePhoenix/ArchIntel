@@ -101,9 +101,18 @@ def test_module_chunk_captures_top_level():
     assert "CONST = 3" in module.code
 
 
-def test_oversize_function_is_truncated():
+def test_oversize_function_splits_at_statement_boundaries():
     body = "\n".join(f"    x{i} = {i}" for i in range(500))
     src = f"def big():\n{body}\n"
-    big = _by_name(CH.chunk("r", "m.py", src, "m"), "big")
-    assert "[truncated]" in big.code
-    assert big.end_line >= 500
+    chunks = CH.chunk("r", "m.py", src, "m")
+    parts = [c for c in chunks if c.symbol_path.startswith("m.big")]
+    # oversize → primary `big` + `big#partN` continuations (docs/06 §6.2)
+    assert len(parts) >= 2
+    primary = _by_name(chunks, "big")
+    assert primary.symbol_path == "m.big"
+    assert primary.signature and "def big" in primary.signature
+    assert "[truncated]" not in primary.code  # split, not truncated
+    continuations = [c for c in parts if c.symbol_path != "m.big"]
+    assert continuations and all(c.symbol_path.startswith("m.big#part") for c in continuations)
+    assert all(not c.is_exported for c in continuations)  # parts are retrieval-only
+    assert max(c.end_line for c in parts) >= 500  # parts cover the whole body

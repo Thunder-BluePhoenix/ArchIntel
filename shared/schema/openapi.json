@@ -1265,6 +1265,24 @@
             }
           },
           {
+            "description": "filter to gaps on a single chunk",
+            "in": "query",
+            "name": "chunk_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "filter to gaps on a single chunk",
+              "title": "Chunk Id"
+            }
+          },
+          {
             "description": "score|severity|recency",
             "in": "query",
             "name": "sort",
@@ -1403,6 +1421,18 @@
               "minimum": 1,
               "title": "Max Nodes",
               "type": "integer"
+            }
+          },
+          {
+            "description": "include stdlib/3rd-party call targets",
+            "in": "query",
+            "name": "include_external",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "include stdlib/3rd-party call targets",
+              "title": "Include External",
+              "type": "boolean"
             }
           }
         ],

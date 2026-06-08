@@ -53,6 +53,7 @@ class Chunk(BaseModel):
     end_line: int
     is_exported: bool = False
     is_entrypoint: bool = False
+    base_classes: list[str] = Field(default_factory=list)  # CLASS chunks only (contract_drift)
     external_calls: list[str] = Field(default_factory=list)
     # Transient: pre-resolution call expressions collected by chunkers; the Phase 3
     # resolver turns these into calls_out chunk-id edges (docs/04 §4.2, docs/06 §6.4).

@@ -8,11 +8,14 @@ report `truncated` + `stats`.
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 
 from archintel.core.graph.store import GraphStore
 from archintel.core.graph.traversal import expand_seeds
 from archintel.core.models.graph import GraphEdge, GraphNode, GraphSlice
+
+_EXTERNAL_CAP = 40  # max synthetic external nodes added to a symbol slice
 
 
 class GraphFocusNotFound(Exception):
@@ -38,6 +41,7 @@ def build_slice(
     depth: int = 2,
     direction: str = "both",
     max_nodes: int = 500,
+    include_external: bool = False,
 ) -> GraphSlice:
     """Build a module- or symbol-level (optionally focused) graph slice."""
     rows = graph.all_nodes(repo_id)
@@ -45,7 +49,31 @@ def build_slice(
 
     if level == "module":
         return _module_slice(repo_id, rows, edges, max_nodes)
-    return _symbol_slice(graph, repo_id, rows, edges, focus, depth, direction, max_nodes)
+    return _symbol_slice(
+        graph, repo_id, rows, edges, focus, depth, direction, max_nodes, include_external
+    )
+
+
+def _external_overlay(
+    kept_rows: list[dict],
+) -> tuple[list[GraphNode], list[GraphEdge]]:
+    """Synthesize external (stdlib/3rd-party) target nodes + edges from `external_calls`."""
+    ext_nodes: dict[str, GraphNode] = {}
+    ext_edges: list[GraphEdge] = []
+    for r in kept_rows:
+        for call in json.loads(r.get("external_calls") or "[]"):
+            ext_id = f"ext:{call}"
+            if ext_id not in ext_nodes:
+                if len(ext_nodes) >= _EXTERNAL_CAP:
+                    break
+                ext_nodes[ext_id] = GraphNode(
+                    id=ext_id, name=call, symbol_path=call, file="(external)",
+                    type="external", module="(external)",
+                )
+            ext_edges.append(GraphEdge(
+                source=r["chunk_id"], target=ext_id, kind="call", confidence=0.3, external=True
+            ))
+    return list(ext_nodes.values()), ext_edges
 
 
 def _module_slice(
@@ -107,6 +135,7 @@ def _module_slice(
 def _symbol_slice(
     graph: GraphStore, repo_id: str, rows: list[dict], edges: list[dict],
     focus: str | None, depth: int, direction: str, max_nodes: int,
+    include_external: bool = False,
 ) -> GraphSlice:
     """Function-level graph; if `focus` is set, an N-hop subgraph around it."""
     by_id = {r["chunk_id"]: r for r in rows}
@@ -126,14 +155,23 @@ def _symbol_slice(
         keep = {r["chunk_id"] for r in ordered[:max_nodes]}
         truncated = len(rows) > max_nodes
 
-    nodes = [_node_from_row(by_id[cid]) for cid in keep if cid in by_id]
+    kept_rows = [by_id[cid] for cid in keep if cid in by_id]
+    nodes = [_node_from_row(r) for r in kept_rows]
     out_edges = [
         GraphEdge(source=e["source_id"], target=e["target_id"], kind=e["kind"],
                   confidence=e["confidence"], external=bool(e["external"]), weight=e["weight"])
         for e in edges if e["source_id"] in keep and e["target_id"] in keep
     ]
+    stats = {"node_count": len(nodes), "edge_count": len(out_edges)}
+    if include_external:
+        ext_nodes, ext_edges = _external_overlay(kept_rows)
+        nodes.extend(ext_nodes)
+        out_edges.extend(ext_edges)
+        stats["external_node_count"] = len(ext_nodes)
+        stats["node_count"] = len(nodes)
+        stats["edge_count"] = len(out_edges)
+
     return GraphSlice(
         repo_id=repo_id, level="symbol", focus=focus, depth=depth if focus else None,
-        nodes=nodes, edges=out_edges, truncated=truncated,
-        stats={"node_count": len(nodes), "edge_count": len(out_edges)},
+        nodes=nodes, edges=out_edges, truncated=truncated, stats=stats,
     )

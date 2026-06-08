@@ -49,6 +49,7 @@ export interface Chunk {
   end_line: number;
   is_exported?: boolean;
   is_entrypoint?: boolean;
+  base_classes?: string[];
   external_calls?: string[];
   raw_call_sites?: string[];
   content_hash: string;

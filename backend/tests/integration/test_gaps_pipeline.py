@@ -46,6 +46,16 @@ def test_has_test_lights_up_when_tests_indexed(engine: ArchIntelEngine, sample_r
     assert not any("verify_token" in t for t in untested_titles)
 
 
+def test_gaps_filter_by_chunk_id(engine: ArchIntelEngine, sample_repo):
+    rec = engine.index(str(sample_repo))
+    allgaps = engine.gaps(rec.repo_id, limit=500)
+    assert allgaps.gaps
+    target = allgaps.gaps[0].primary_chunk_id
+    page = engine.gaps(rec.repo_id, chunk_id=target, limit=500)
+    assert page.gaps
+    assert all(g.primary_chunk_id == target for g in page.gaps)
+
+
 def test_gaps_before_ready_raises(engine: ArchIntelEngine):
     with pytest.raises(RepoNotFoundError):
         engine.gaps("unknown-repo")

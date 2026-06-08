@@ -51,7 +51,7 @@ class PythonChunker:
 
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                chunks.append(
+                chunks.extend(
                     self._build_callable(
                         repo_id, path, lines, node, module_name, imports, exported,
                         is_test_file, embedding_model, parent=None,
@@ -80,27 +80,46 @@ class PythonChunker:
     def _build_callable(
         self, repo_id, path, lines, node, module_name, imports, exported,
         is_test_file, embedding_model, *, parent, chunk_type,
-    ) -> Chunk:
+    ) -> list[Chunk]:
+        """Build chunk(s) for one callable. Oversize functions split at statement
+        boundaries into a primary chunk + `#partN` continuations (docs/06 §6.2). The primary
+        keeps the real symbol_path + signature + ALL call sites (so the graph treats the
+        function as one node); continuations are distinct, non-exported, retrieval-only nodes.
+        """
         name = node.name
         symbol_path = f"{module_name}.{parent}.{name}" if parent else f"{module_name}.{name}"
-        code = self._segment(lines, node)
-        chunk = build_chunk(
-            repo_id=repo_id, path=path, language=Language.PYTHON, code=code,
-            name=name, symbol_path=symbol_path,
-            start_line=node.lineno, end_line=_end_line(node),
-            chunk_type=chunk_type, embedding_model=embedding_model,
-        )
-        chunk.docstring = ast.get_docstring(node)
-        chunk.decorators = [_decorator_str(d) for d in node.decorator_list]
-        chunk.signature = _signature(node)
-        chunk.imports = imports
-        chunk.parent_symbol = f"{module_name}.{parent}" if parent else module_name
-        chunk.is_exported = _is_exported(name, exported)
-        chunk.is_entrypoint = _is_entrypoint(name, chunk.decorators)
-        calls, externals = _collect_calls(node)
-        chunk.raw_call_sites = calls
-        chunk.external_calls = externals
-        return chunk
+        parent_symbol = f"{module_name}.{parent}" if parent else module_name
+        segments = self._statement_segments(node)
+        calls, externals = _collect_calls(node)  # over the WHOLE function
+
+        chunks: list[Chunk] = []
+        for i, (seg_start, seg_end) in enumerate(segments):
+            is_part = i > 0  # i==0 is the primary chunk
+            part_sp = symbol_path if not is_part else f"{symbol_path}#part{i + 1}"
+            part_name = name if not is_part else f"{name}#part{i + 1}"
+            code = "\n".join(lines[seg_start - 1 : seg_end])
+            chunk = build_chunk(
+                repo_id=repo_id, path=path, language=Language.PYTHON, code=code,
+                name=part_name, symbol_path=part_sp,
+                start_line=seg_start, end_line=seg_end,
+                chunk_type=chunk_type, embedding_model=embedding_model,
+            )
+            chunk.imports = imports
+            if is_part:
+                # continuation: retrieval-only, not a call-graph/gap subject
+                chunk.parent_symbol = symbol_path
+                chunk.is_exported = False
+            else:
+                chunk.docstring = ast.get_docstring(node)
+                chunk.decorators = [_decorator_str(d) for d in node.decorator_list]
+                chunk.signature = _signature(node)
+                chunk.parent_symbol = parent_symbol
+                chunk.is_exported = _is_exported(name, exported)
+                chunk.is_entrypoint = _is_entrypoint(name, chunk.decorators)
+                chunk.raw_call_sites = calls
+                chunk.external_calls = externals
+            chunks.append(chunk)
+        return chunks
 
     def _build_class(
         self, repo_id, path, lines, node, module_name, imports, exported,
@@ -121,7 +140,8 @@ class PythonChunker:
         cls.imports = imports
         cls.parent_symbol = module_name
         cls.is_exported = _is_exported(node.name, exported)
-        cls.signature = f"class {node.name}({', '.join(_base_str(b) for b in node.bases)})"
+        cls.base_classes = [_base_str(b) for b in node.bases]
+        cls.signature = f"class {node.name}({', '.join(cls.base_classes)})"
         out.append(cls)
 
         is_test_class = node.name.startswith("Test")
@@ -132,7 +152,7 @@ class PythonChunker:
                     if (is_test_file or is_test_class or item.name.startswith("test_"))
                     else ChunkType.METHOD
                 )
-                out.append(
+                out.extend(
                     self._build_callable(
                         repo_id, path, lines, item, module_name, imports, exported,
                         is_test_file, embedding_model, parent=node.name, chunk_type=method_type,
@@ -170,15 +190,26 @@ class PythonChunker:
         return chunk
 
     # ── source slicing ──
-    def _segment(self, lines: list[str], node: ast.AST) -> str:
+    def _statement_segments(self, node: ast.AST) -> list[tuple[int, int]]:
+        """Line ranges for a callable. One segment if within budget; otherwise split at
+        top-level body-statement boundaries so no segment exceeds ~oversize_lines (docs/06 §6.2)."""
         start = _decorator_start(node)
         end = _end_line(node)
-        code = "\n".join(lines[start - 1 : end])
-        if (end - start) > self._oversize_lines:  # oversize fallback (docs/06 §6.2)
-            head = lines[start - 1 : start - 1 + self._oversize_lines // 2]
-            tail = lines[end - self._oversize_lines // 2 : end]
-            code = "\n".join([*head, "    # … [truncated] …", *tail])
-        return code
+        if (end - start) <= self._oversize_lines:
+            return [(start, end)]
+        body = getattr(node, "body", [])
+        if not body:
+            return [(start, end)]
+        segments: list[tuple[int, int]] = []
+        seg_start = start  # first segment carries decorators + signature
+        for stmt in body:
+            s_end = _end_line(stmt)
+            if (s_end - seg_start) >= self._oversize_lines:
+                segments.append((seg_start, s_end))
+                seg_start = s_end + 1
+        if seg_start <= end:
+            segments.append((seg_start, end))
+        return segments or [(start, end)]
 
     @staticmethod
     def _class_header_segment(lines: list[str], node: ast.ClassDef) -> str:

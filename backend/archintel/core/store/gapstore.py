@@ -124,6 +124,7 @@ class GapStore:
         gap_type: str | None = None,
         min_severity: str | None = None,
         path_prefix: str | None = None,
+        chunk_id: str | None = None,
         sort: str = "score",
         limit: int = 50,
         offset: int = 0,
@@ -134,6 +135,8 @@ class GapStore:
 
         rows = [self._row_to_gap(r) for r in all_rows]
         # filters
+        if chunk_id:
+            rows = [g for g in rows if g.primary_chunk_id == chunk_id]
         if family:
             rows = [g for g in rows if g.family.value == family]
         if gap_type:

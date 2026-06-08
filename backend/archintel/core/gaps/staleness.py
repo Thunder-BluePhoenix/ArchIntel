@@ -81,5 +81,40 @@ class StaleDocDetector:
         return out
 
 
+class StaleTestDetector:
+    name = "staleness.stale_test"
+    family = GapFamily.STALENESS
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        """A TEST chunk last changed long before the code it exercises (docs/06 §6.5)."""
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type is not ChunkType.TEST or c.last_modified_ts is None:
+                continue
+            tested_ts = [
+                ts
+                for cid in c.calls_out
+                if cid in ctx.by_id and (ts := ctx.by_id[cid].last_modified_ts) is not None
+            ]
+            if not tested_ts:
+                continue
+            delta = max(tested_ts) - c.last_modified_ts
+            if delta > STALE_SECONDS:
+                out.append(RawGap(
+                    type=GapType.STALE_TEST,
+                    primary_chunk_id=c.chunk_id,
+                    title=f"Test `{c.name}` is stale relative to the code it tests",
+                    detail=(f"Last changed ~{delta // 86400}d before the code under test — "
+                            "the test may no longer reflect current behavior."),
+                    suggestion=f"Review `{c.symbol_path}` against the code it exercises.",
+                    confidence=0.5,
+                    impact=0.0,
+                    recency_factor=_recency_factor(delta),
+                    evidence=[ctx.evidence_for(c)],
+                ))
+        return out
+
+
 def detectors() -> list:
-    return [StaleNeighborhoodDetector(), StaleDocDetector()]
+    return [StaleNeighborhoodDetector(), StaleDocDetector(), StaleTestDetector()]

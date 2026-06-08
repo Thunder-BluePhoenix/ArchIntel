@@ -22,6 +22,7 @@ def repo_gaps(
     type: str | None = Query(None, description="specific GapType"),
     severity: str | None = Query(None, description="minimum severity"),
     path: str | None = Query(None, description="filter to a file/dir prefix"),
+    chunk_id: str | None = Query(None, description="filter to gaps on a single chunk"),
     sort: str = Query("score", description="score|severity|recency"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -30,7 +31,7 @@ def repo_gaps(
     """Return ranked gaps with freshness metadata (raises 404/409 via handlers)."""
     page = engine.gaps(
         repo_id, family=family, gap_type=type, min_severity=severity,
-        path_prefix=path, sort=sort, limit=limit, offset=offset,
+        path_prefix=path, chunk_id=chunk_id, sort=sort, limit=limit, offset=offset,
     )
     # freshness (docs/09 §9.5): stale if gaps were computed > GAP_FRESH_DAYS ago.
     age_days: int | None = None

@@ -84,11 +84,12 @@ export const api = {
 
   repoGaps(
     repoId: string,
-    params: { family?: string; severity?: string; sort?: string; limit?: number } = {},
+    params: { family?: string; severity?: string; sort?: string; limit?: number; chunkId?: string } = {},
   ): Promise<GapsResponse> {
     const qs = new URLSearchParams();
     if (params.family) qs.set("family", params.family);
     if (params.severity) qs.set("severity", params.severity);
+    if (params.chunkId) qs.set("chunk_id", params.chunkId);
     if (params.sort) qs.set("sort", params.sort);
     qs.set("limit", String(params.limit ?? 100));
     return request<GapsResponse>(`/repo-gaps/${encodeURIComponent(repoId)}?${qs.toString()}`);

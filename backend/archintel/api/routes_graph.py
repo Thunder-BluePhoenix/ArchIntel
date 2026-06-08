@@ -19,10 +19,11 @@ def repo_graph(
     depth: int = Query(2, ge=1, le=5),
     direction: str = Query("both", description="in | out | both"),
     max_nodes: int = Query(500, ge=1, le=2000),
+    include_external: bool = Query(False, description="include stdlib/3rd-party call targets"),
     engine: ArchIntelEngine = Depends(get_engine),
 ) -> GraphSlice:
     """Return a module-level or symbol-level (optionally focused) graph slice."""
     return engine.graph_slice(
         repo_id, level=level, focus=focus, depth=depth,
-        direction=direction, max_nodes=max_nodes,
+        direction=direction, max_nodes=max_nodes, include_external=include_external,
     )

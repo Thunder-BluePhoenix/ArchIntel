@@ -10,14 +10,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from archintel.core.graph.store import GraphStore
 from archintel.core.models.chat import Citation
 from archintel.core.models.gap import Gap, Severity
 from archintel.core.reasoning.intent import GAP_INJECT_THRESHOLD, QueryIntent
+from archintel.core.retrieval.context import render_block
+from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapStore
 
 CAP_HIGH = 5
 CAP_LOW = 3
 ADJACENCY_DENSITY = 0.30
+HALO_MAX_NODES = 8  # total gap-adjacent caller chunks pulled into context (docs/09 §9.6)
 _SEV_RANK = {
     Severity.INFO: 0, Severity.LOW: 1, Severity.MEDIUM: 2,
     Severity.HIGH: 3, Severity.CRITICAL: 4,
@@ -119,3 +123,39 @@ def render(gaps: list[Gap], confidence: str | None) -> GapInjection:
         gap_ids=[g.gap_id for g in gaps],
         confidence=confidence,
     )
+
+
+def caller_halo(
+    graph: GraphStore,
+    chroma: ChromaStore,
+    repo_id: str,
+    gap_chunk_ids: list[str],
+    exclude_ids: set[str],
+    *,
+    max_nodes: int = HALO_MAX_NODES,
+) -> tuple[list[str], list[Citation]]:
+    """Pull the callers of each gapped chunk into context (docs/09 §9.6).
+
+    A gap on a hub is more actionable when the answer shows what depends on it. Returns
+    rendered CODE blocks + `via=graph` citations for up to `max_nodes` caller chunks not
+    already present (`exclude_ids`).
+    """
+    seen = set(exclude_ids)
+    blocks: list[str] = []
+    citations: list[Citation] = []
+    for pid in gap_chunk_ids:
+        for nb in graph.neighbors(repo_id, pid, "in"):  # callers
+            if nb.chunk_id in seen:
+                continue
+            seen.add(nb.chunk_id)
+            chunk = chroma.get_chunk(repo_id, nb.chunk_id)
+            if chunk is None:
+                continue
+            chunk["via"] = "graph"
+            chunk["score"] = round(nb.confidence, 4)
+            block, cite = render_block(chunk)
+            blocks.append(block)
+            citations.append(cite)
+            if len(blocks) >= max_nodes:
+                return blocks, citations
+    return blocks, citations

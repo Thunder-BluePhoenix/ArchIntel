@@ -78,7 +78,10 @@ class ArchIntelEngine:
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
-        self._chat = ChatOrchestrator(self._retriever, self.llm, self.gaps_store)
+        self._chat = ChatOrchestrator(
+            self._retriever, self.llm, self.gaps_store,
+            graph=self.graph, chroma=self.chroma, embedder=self.embedder,
+        )
 
     # ── identity ──
     def repo_id_for(self, repo_url: str, ref: str | None = None) -> str:
@@ -121,6 +124,7 @@ class ArchIntelEngine:
         gap_type: str | None = None,
         min_severity: str | None = None,
         path_prefix: str | None = None,
+        chunk_id: str | None = None,
         sort: str = "score",
         limit: int = 50,
         offset: int = 0,
@@ -129,7 +133,7 @@ class ArchIntelEngine:
         self._require_ready(repo_id)
         return self.gaps_store.query(
             repo_id, family=family, gap_type=gap_type, min_severity=min_severity,
-            path_prefix=path_prefix, sort=sort, limit=limit, offset=offset,
+            path_prefix=path_prefix, chunk_id=chunk_id, sort=sort, limit=limit, offset=offset,
         )
 
     def health_report(self, repo_id: str) -> HealthReport:
@@ -146,12 +150,13 @@ class ArchIntelEngine:
         depth: int = 2,
         direction: str = "both",
         max_nodes: int = 500,
+        include_external: bool = False,
     ) -> GraphSlice:
         """Return a module- or symbol-level graph slice for visualization (docs/05 §5.6)."""
         self._require_ready(repo_id)
         return build_slice(
             self.graph, repo_id, level=level, focus=focus, depth=depth,
-            direction=direction, max_nodes=max_nodes,
+            direction=direction, max_nodes=max_nodes, include_external=include_external,
         )
 
     def list_indexed(self) -> list[RepoRecord]:
