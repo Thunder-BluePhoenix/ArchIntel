@@ -101,7 +101,19 @@
             ],
             "title": "Provider"
           },
+          "repo_group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Group Id"
+          },
           "repo_id": {
+            "default": "",
             "title": "Repo Id",
             "type": "string"
           },
@@ -117,7 +129,6 @@
           }
         },
         "required": [
-          "repo_id",
           "message"
         ],
         "title": "ChatRequest",
@@ -237,6 +248,60 @@
           "period"
         ],
         "title": "CostSummary",
+        "type": "object"
+      },
+      "CreateGroupRequest": {
+        "properties": {
+          "member_repo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Member Repo Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateGroupRequest",
+        "type": "object"
+      },
+      "CrossRepoEdge": {
+        "description": "An inferred edge between two repos in a group (docs/13 \u00a713.4).",
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "evidence": {
+            "default": "",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "source_repo_id": {
+            "title": "Source Repo Id",
+            "type": "string"
+          },
+          "target_repo_id": {
+            "title": "Target Repo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_repo_id",
+          "target_repo_id",
+          "kind",
+          "confidence"
+        ],
+        "title": "CrossRepoEdge",
         "type": "object"
       },
       "DiffChatRequest": {
@@ -380,6 +445,28 @@
           "file": {
             "title": "File",
             "type": "string"
+          },
+          "repo_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Id"
+          },
+          "repo_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Name"
           },
           "score": {
             "title": "Score",
@@ -842,6 +929,123 @@
         "title": "GraphNode",
         "type": "object"
       },
+      "GraphQueryInterpretation": {
+        "properties": {
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "confidence": {
+            "default": 1.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "depth": {
+            "default": 2,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "direction": {
+            "default": "both",
+            "enum": [
+              "in",
+              "out",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "intent": {
+            "enum": [
+              "DEPENDENCY",
+              "CALLEES",
+              "CENTRALITY",
+              "SUBGRAPH",
+              "FULL"
+            ],
+            "title": "Intent",
+            "type": "string"
+          },
+          "level": {
+            "default": "symbol",
+            "enum": [
+              "symbol",
+              "module"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "needs_confirmation": {
+            "default": false,
+            "title": "Needs Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "title": "GraphQueryInterpretation",
+        "type": "object"
+      },
+      "GraphQueryRequest": {
+        "properties": {
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id",
+          "question"
+        ],
+        "title": "GraphQueryRequest",
+        "type": "object"
+      },
+      "GraphQueryResult": {
+        "properties": {
+          "interpretation": {
+            "$ref": "#/components/schemas/GraphQueryInterpretation"
+          },
+          "slice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphSlice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "interpretation"
+        ],
+        "title": "GraphQueryResult",
+        "type": "object"
+      },
       "GraphSlice": {
         "properties": {
           "depth": {
@@ -910,6 +1114,77 @@
           "repo_id"
         ],
         "title": "GraphSlice",
+        "type": "object"
+      },
+      "GroupGaps": {
+        "description": "Per-repo gap rollup + cross-service consistency findings (docs/13 \u00a713.5).",
+        "properties": {
+          "cross_service": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cross Service",
+            "type": "array"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "per_repo": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Per Repo",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "title": "GroupGaps",
+        "type": "object"
+      },
+      "GroupGraph": {
+        "description": "Repos as container nodes + flagged cross-repo edges (docs/13 \u00a713.4).",
+        "properties": {
+          "cross_repo_edges": {
+            "items": {
+              "$ref": "#/components/schemas/CrossRepoEdge"
+            },
+            "title": "Cross Repo Edges",
+            "type": "array"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "repos": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Repos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "title": "GroupGraph",
+        "type": "object"
+      },
+      "GroupMemberRequest": {
+        "properties": {
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id"
+        ],
+        "title": "GroupMemberRequest",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1288,6 +1563,41 @@
           "index_cost_usd"
         ],
         "title": "RepoCostReport",
+        "type": "object"
+      },
+      "RepoGroup": {
+        "properties": {
+          "created_at": {
+            "default": 0,
+            "title": "Created At",
+            "type": "integer"
+          },
+          "embedding_model": {
+            "title": "Embedding Model",
+            "type": "string"
+          },
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "member_repo_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Member Repo Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id",
+          "name",
+          "embedding_model"
+        ],
+        "title": "RepoGroup",
         "type": "object"
       },
       "RepoRecord": {
@@ -1771,6 +2081,45 @@
         "summary": "Diff Chat"
       }
     },
+    "/api/v1/graph-query": {
+      "post": {
+        "description": "Translate a question into a graph slice (+ the interpretation; confirm if low-confidence).",
+        "operationId": "graph_query_api_v1_graph_query_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphQueryResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graph Query"
+      }
+    },
     "/api/v1/healthz": {
       "get": {
         "description": "Return overall status plus per-dependency reachability.",
@@ -2129,6 +2478,281 @@
           }
         },
         "summary": "Repo Graph"
+      }
+    },
+    "/api/v1/repo-groups": {
+      "get": {
+        "operationId": "list_groups_api_v1_repo_groups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepoGroup"
+                  },
+                  "title": "Response List Groups Api V1 Repo Groups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Groups"
+      },
+      "post": {
+        "description": "Create a group (members must share one embedding model).",
+        "operationId": "create_group_api_v1_repo_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Group"
+      }
+    },
+    "/api/v1/repo-groups/{group_id}": {
+      "get": {
+        "operationId": "get_group_api_v1_repo_groups__group_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Group"
+      }
+    },
+    "/api/v1/repo-groups/{group_id}/gaps": {
+      "get": {
+        "description": "Per-repo gap rollup + cross-service findings.",
+        "operationId": "group_gaps_api_v1_repo_groups__group_id__gaps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupGaps"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Group Gaps"
+      }
+    },
+    "/api/v1/repo-groups/{group_id}/graph": {
+      "get": {
+        "description": "Repos as container nodes + inferred cross-repo edges.",
+        "operationId": "group_graph_api_v1_repo_groups__group_id__graph_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupGraph"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Group Graph"
+      }
+    },
+    "/api/v1/repo-groups/{group_id}/members": {
+      "post": {
+        "operationId": "add_member_api_v1_repo_groups__group_id__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Member"
+      }
+    },
+    "/api/v1/repo-groups/{group_id}/members/{repo_id}": {
+      "delete": {
+        "operationId": "remove_member_api_v1_repo_groups__group_id__members__repo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member"
       }
     },
     "/api/v1/repo-health/{repo_id}": {

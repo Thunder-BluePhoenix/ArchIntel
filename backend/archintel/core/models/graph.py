@@ -41,3 +41,26 @@ class GraphSlice(BaseModel):
     edges: list[GraphEdge] = Field(default_factory=list)
     truncated: bool = False
     stats: dict[str, int] = Field(default_factory=dict)
+
+
+# ── NL graph queries (docs/19) ──
+class GraphQueryRequest(BaseModel):
+    repo_id: str
+    question: str
+    confirm: bool = False           # execute even if focus confidence is low
+
+
+class GraphQueryInterpretation(BaseModel):
+    intent: Literal["DEPENDENCY", "CALLEES", "CENTRALITY", "SUBGRAPH", "FULL"]
+    focus: str | None = None        # resolved hub symbol
+    direction: Literal["in", "out", "both"] = "both"
+    depth: int = 2
+    level: Literal["symbol", "module"] = "symbol"
+    confidence: float = 1.0
+    alternatives: list[str] = Field(default_factory=list)
+    needs_confirmation: bool = False
+
+
+class GraphQueryResult(BaseModel):
+    interpretation: GraphQueryInterpretation
+    slice: GraphSlice | None = None  # None when confirmation is requested first

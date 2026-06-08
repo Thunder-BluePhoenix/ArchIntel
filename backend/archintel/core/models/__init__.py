@@ -28,7 +28,22 @@ from archintel.core.models.gap import (
     GapType,
     Severity,
 )
-from archintel.core.models.graph import GraphEdge, GraphNode, GraphSlice
+from archintel.core.models.graph import (
+    GraphEdge,
+    GraphNode,
+    GraphQueryInterpretation,
+    GraphQueryRequest,
+    GraphQueryResult,
+    GraphSlice,
+)
+from archintel.core.models.group import (
+    CreateGroupRequest,
+    CrossRepoEdge,
+    GroupGaps,
+    GroupGraph,
+    GroupMemberRequest,
+    RepoGroup,
+)
 from archintel.core.models.health import (
     HealthDragger,
     HealthReport,
@@ -76,6 +91,15 @@ __all__ = [
     "GraphEdge",
     "GraphNode",
     "GraphSlice",
+    "GraphQueryInterpretation",
+    "GraphQueryRequest",
+    "GraphQueryResult",
+    "CreateGroupRequest",
+    "CrossRepoEdge",
+    "GroupGaps",
+    "GroupGraph",
+    "GroupMemberRequest",
+    "RepoGroup",
     "HealthDragger",
     "HealthReport",
     "HealthScore",

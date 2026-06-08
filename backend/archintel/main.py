@@ -21,6 +21,8 @@ from archintel.api import (
     routes_diff,
     routes_gaps,
     routes_graph,
+    routes_graphquery,
+    routes_groups,
     routes_health,
     routes_index,
     routes_providers,
@@ -82,7 +84,7 @@ def create_app() -> FastAPI:
     for module in (
         routes_health, routes_index, routes_status, routes_chat, routes_chunks,
         routes_gaps, routes_repohealth, routes_graph, routes_cost, routes_repos,
-        routes_providers, routes_diff, routes_webhooks,
+        routes_providers, routes_diff, routes_webhooks, routes_groups, routes_graphquery,
     ):
         app.include_router(module.router, prefix=API_PREFIX)
 

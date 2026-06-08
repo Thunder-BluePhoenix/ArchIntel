@@ -15,7 +15,8 @@ export interface ChatMessage {
 }
 
 export interface ChatRequest {
-  repo_id: string;
+  repo_id?: string;
+  repo_group_id?: string | null;
   message: string;
   history?: ChatMessage[];
   provider?: string | null;
@@ -90,6 +91,8 @@ export interface Citation {
   symbol_path: string;
   score: number;
   via?: "vector" | "graph" | "gap";
+  repo_id?: string | null;
+  repo_name?: string | null;
 }
 
 export interface Completion {
@@ -118,6 +121,19 @@ export interface CostSummary {
   by_repo?: CostBucket[];
   by_provider?: CostBucket[];
   by_operation?: CostBucket[];
+}
+
+export interface CreateGroupRequest {
+  name: string;
+  member_repo_ids?: string[];
+}
+
+export interface CrossRepoEdge {
+  source_repo_id: string;
+  target_repo_id: string;
+  kind: string;
+  confidence: number;
+  evidence?: string;
 }
 
 export interface DiffChatRequest {
@@ -151,6 +167,8 @@ export interface DiffCitation {
   symbol_path: string;
   score: number;
   via?: "vector" | "graph" | "gap";
+  repo_id?: string | null;
+  repo_name?: string | null;
   change_status?: ChangeStatus;
 }
 
@@ -243,6 +261,28 @@ export interface GraphNode {
   module?: string | null;
 }
 
+export interface GraphQueryInterpretation {
+  intent: "DEPENDENCY" | "CALLEES" | "CENTRALITY" | "SUBGRAPH" | "FULL";
+  focus?: string | null;
+  direction?: "in" | "out" | "both";
+  depth?: number;
+  level?: "symbol" | "module";
+  confidence?: number;
+  alternatives?: string[];
+  needs_confirmation?: boolean;
+}
+
+export interface GraphQueryRequest {
+  repo_id: string;
+  question: string;
+  confirm?: boolean;
+}
+
+export interface GraphQueryResult {
+  interpretation: GraphQueryInterpretation;
+  slice?: GraphSlice | null;
+}
+
 export interface GraphSlice {
   repo_id: string;
   level?: "symbol" | "module";
@@ -252,6 +292,22 @@ export interface GraphSlice {
   edges?: GraphEdge[];
   truncated?: boolean;
   stats?: Record<string, number>;
+}
+
+export interface GroupGaps {
+  group_id: string;
+  per_repo?: Record<string, unknown>[];
+  cross_service?: string[];
+}
+
+export interface GroupGraph {
+  group_id: string;
+  repos?: Record<string, unknown>[];
+  cross_repo_edges?: CrossRepoEdge[];
+}
+
+export interface GroupMemberRequest {
+  repo_id: string;
 }
 
 export interface HTTPValidationError {
@@ -344,6 +400,14 @@ export interface RepoCostReport {
   embed_tokens?: number;
   llm_prompt_tokens?: number;
   llm_completion_tokens?: number;
+}
+
+export interface RepoGroup {
+  group_id: string;
+  name: string;
+  embedding_model: string;
+  member_repo_ids?: string[];
+  created_at?: number;
 }
 
 export interface RepoRecord {

@@ -48,7 +48,9 @@ def _node(sp, cid, file, s, e, **kw):
 def test_overlay_classifies_changed_and_added():
     base_nodes = [_node("app.auth.verify", "c1", "app/auth.py", 10, 12)]
     head_files = {
-        "app/auth.py": "def verify(token):\n    check(token)\n    return better_ok\n    audit(token)\n",
+        "app/auth.py": (
+            "def verify(token):\n    check(token)\n    return better_ok\n    audit(token)\n"
+        ),
         "app/new.py": "def brand_new():\n    return 1\n",
     }
     files = parse_unified_diff(SAMPLE_DIFF)
@@ -89,7 +91,8 @@ def test_gap_delta_introduces_untested_for_added(tmp_path):
     }
     overlay = build_overlay("r", files, [], head_files)
     delta = compute_gap_delta("r", overlay, base_gaps=[], graph=store)
-    assert any(g.type.value == "untested" and "brand_new" in g.title for g in delta.introduced)
+    assert any(g.type.value == "untested" and "brand_new" in g.title
+               for g in delta.introduced)
 
 
 # ── webhook ──

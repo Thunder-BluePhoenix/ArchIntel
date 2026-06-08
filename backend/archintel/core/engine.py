@@ -21,7 +21,8 @@ from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
 from archintel.core.models.diff import DiffChatRequest, DiffChatResponse
-from archintel.core.models.graph import GraphSlice
+from archintel.core.models.graph import GraphQueryResult, GraphSlice
+from archintel.core.models.group import GroupGaps, GroupGraph, RepoGroup
 from archintel.core.models.health import HealthReport
 from archintel.core.models.provider import ProviderInfo, ProvidersInfo
 from archintel.core.models.repo import RepoRecord, RepoStatus
@@ -32,6 +33,7 @@ from archintel.core.retrieval.retriever import Retriever
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.coststore import CostStore
 from archintel.core.store.gapstore import GapPage, GapStore
+from archintel.core.store.groupstore import GroupStore
 from archintel.core.store.healthstore import HealthStore
 from archintel.core.store.registry import RepoRegistry
 
@@ -68,6 +70,7 @@ class ArchIntelEngine:
         self.gaps_store = GapStore(settings.sqlite_path)
         self.health_store = HealthStore(settings.sqlite_path)
         self.cost_store = CostStore(settings.sqlite_path)
+        self.groups = GroupStore(settings.sqlite_path)
         self.meter = CostMeter(
             self.cost_store, user_id=settings.user_id,
             max_index_cost_usd=settings.max_index_cost_usd,
@@ -266,19 +269,132 @@ class ArchIntelEngine:
         return self._chat
 
     def chat(self, req: ChatRequest) -> ChatResponse:
-        """Answer a question (non-streaming)."""
+        """Answer a question (non-streaming). Dispatches to a group fan-out if requested."""
+        if req.repo_group_id:
+            return self._group_chat(req)
         record = self._require_ready(req.repo_id)
         return self._orchestrator_for(req).answer(
             req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
         )
 
     async def chat_stream(self, req: ChatRequest) -> AsyncIterator[tuple[str, object]]:
-        """Answer a question (streaming SSE events)."""
+        """Answer a question (streaming SSE events). Group chat is emitted as one done event."""
+        if req.repo_group_id:
+            resp = self._group_chat(req)
+            yield "citations", resp.citations
+            yield "done", resp
+            return
         record = self._require_ready(req.repo_id)
         async for event in self._orchestrator_for(req).stream(
             req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
         ):
             yield event
+
+    # ── multi-repo groups (docs/13, Phase 10) ──
+    def create_group(self, name: str, member_repo_ids: list[str]) -> RepoGroup:
+        """Create a group, enforcing a uniform embedding model across members (docs/13 §13.2)."""
+        models = set()
+        for rid in member_repo_ids:
+            rec = self.registry.get(rid)
+            if rec is None:
+                raise RepoNotFoundError(rid)
+            models.add(rec.embedding_model)
+        if len(models) > 1:
+            raise ValueError(f"group members must share one embedding model; got {sorted(models)}")
+        embedding_model = models.pop() if models else self.embedder.name
+        return self.groups.create(name, embedding_model, member_repo_ids)
+
+    def get_group(self, group_id: str) -> RepoGroup:
+        g = self.groups.get(group_id)
+        if g is None:
+            raise RepoNotFoundError(group_id)
+        return g
+
+    def list_groups(self) -> list[RepoGroup]:
+        return self.groups.list_all()
+
+    def add_group_member(self, group_id: str, repo_id: str) -> RepoGroup:
+        self.get_group(group_id)
+        if self.registry.get(repo_id) is None:
+            raise RepoNotFoundError(repo_id)
+        self.groups.add_member(group_id, repo_id)
+        return self.get_group(group_id)
+
+    def remove_group_member(self, group_id: str, repo_id: str) -> RepoGroup:
+        self.get_group(group_id)
+        self.groups.remove_member(group_id, repo_id)
+        return self.get_group(group_id)
+
+    def _group_members(self, group_id: str) -> list[RepoRecord]:
+        g = self.get_group(group_id)
+        recs = [self.registry.get(rid) for rid in g.member_repo_ids]
+        return [r for r in recs if r is not None and r.state.value == "ready"]
+
+    def _group_chat(self, req: ChatRequest) -> ChatResponse:
+        from archintel.core.multirepo.fanout import fanout_retrieve
+        from archintel.core.reasoning.prompts import ACTIVE_SYSTEM_PROMPT, build_chat_prompt
+
+        group = self.get_group(req.repo_group_id or "")
+        members = [(r.repo_id, f"{r.owner}/{r.name}") for r in self._group_members(group.group_id)]
+        chunks_block, citations = fanout_retrieve(
+            self.chroma, self.embedder, members, req.message, req.top_k
+        )
+        prompt = build_chat_prompt(
+            repo_name=group.name, commit_sha="", chunks_block=chunks_block,
+            question=req.message, history=[m.model_dump() for m in req.history],
+            gap_context_block="",
+        )
+        completion = self.llm.complete(
+            [{"role": "user", "content": prompt}], system=ACTIVE_SYSTEM_PROMPT, max_tokens=1024
+        )
+        cost = self.meter.record_llm(completion, repo_id=None, operation="group_chat")
+        return ChatResponse(
+            repo_id=group.group_id, answer=completion.text, citations=citations,
+            provider_used=completion.provider, model_used=completion.model,
+            usage=completion.usage, estimated_cost_usd=cost,
+        )
+
+    def group_graph(self, group_id: str) -> GroupGraph:
+        from archintel.core.multirepo.crossedges import detect_cross_edges
+
+        group = self.get_group(group_id)
+        members: dict[str, dict] = {}
+        repos: list[dict] = []
+        for rec in self._group_members(group_id):
+            nodes = self.graph.all_nodes(rec.repo_id)
+            members[rec.repo_id] = {"name": f"{rec.owner}/{rec.name}", "nodes": nodes}
+            repos.append({"repo_id": rec.repo_id, "name": f"{rec.owner}/{rec.name}",
+                          "node_count": len(nodes)})
+        return GroupGraph(group_id=group.group_id, repos=repos,
+                          cross_repo_edges=detect_cross_edges(members))
+
+    def group_gaps(self, group_id: str) -> GroupGaps:
+        group = self.get_group(group_id)
+        per_repo: list[dict] = []
+        for rec in self._group_members(group_id):
+            page = self.gaps_store.query(rec.repo_id, limit=1000)
+            per_repo.append({"repo_id": rec.repo_id, "name": f"{rec.owner}/{rec.name}",
+                             "total": page.total, "by_severity": page.counts_by_severity})
+        cross = [
+            f"{e.kind}: {e.evidence} ({e.source_repo_id[:8]}↔{e.target_repo_id[:8]})"
+            for e in self.group_graph(group_id).cross_repo_edges
+        ]
+        return GroupGaps(group_id=group.group_id, per_repo=per_repo, cross_service=cross)
+
+    # ── NL graph queries (docs/19, Phase 10) ──
+    def graph_query(self, repo_id: str, question: str, confirm: bool = False) -> GraphQueryResult:
+        from archintel.core.graph.nlquery import interpret
+
+        self._require_ready(repo_id)
+        nodes = self.graph.all_nodes(repo_id)
+        interp = interpret(question, nodes)
+        if interp.needs_confirmation and not confirm:
+            return GraphQueryResult(interpretation=interp, slice=None)
+        sl = build_slice(
+            self.graph, repo_id, level=interp.level, focus=interp.focus,
+            depth=interp.depth, direction=interp.direction,
+        )
+        return GraphQueryResult(interpretation=interp, slice=sl)
 
     # ── diff-aware chat (docs/16, Phase 9) ──
     def diff_chat(self, req: DiffChatRequest) -> DiffChatResponse:
