@@ -37,8 +37,9 @@ index: ## Index a repo: make index REPO=https://github.com/pallets/flask
 web: ## Run the Next.js dev server (Phase 2)
 	@test -d web && cd web && pnpm dev || echo "web/ lands in Phase 2"
 
-extension: ## Build the Chrome extension (Phase 5)
-	@test -d extension && cd extension && pnpm build || echo "extension/ lands in Phase 5"
+extension: ## Build the Chrome extension (MV3) → extension/dist
+	cd extension && npm install && npm run build
+	@echo "Load unpacked: chrome://extensions → Developer mode → Load unpacked → extension/dist"
 
 stack: ## docker compose up -d (backend + embedded Chroma)
 	docker compose up -d
