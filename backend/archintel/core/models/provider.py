@@ -31,3 +31,20 @@ class EmbeddingResult(BaseModel):
     vectors: list[list[float]]
     model: str
     dimension: int
+
+
+class ProviderInfo(BaseModel):
+    """One configurable LLM provider (docs/05 GET /providers)."""
+
+    name: str
+    model: str
+    configured: bool  # has the credential/endpoint needed to actually call it
+    capabilities: ProviderCapabilities
+
+
+class ProvidersInfo(BaseModel):
+    """GET /providers envelope: what's active + every configurable provider."""
+
+    active: list[str]      # provider name(s) in use (the fallback chain, or one)
+    embedder: str
+    providers: list[ProviderInfo]

@@ -892,6 +892,97 @@
         "title": "IndexRequest",
         "type": "object"
       },
+      "ProviderCapabilities": {
+        "properties": {
+          "context_window": {
+            "title": "Context Window",
+            "type": "integer"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "streaming": {
+            "title": "Streaming",
+            "type": "boolean"
+          },
+          "tools": {
+            "default": false,
+            "title": "Tools",
+            "type": "boolean"
+          },
+          "vision": {
+            "default": false,
+            "title": "Vision",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "streaming",
+          "context_window",
+          "max_output_tokens"
+        ],
+        "title": "ProviderCapabilities",
+        "type": "object"
+      },
+      "ProviderInfo": {
+        "description": "One configurable LLM provider (docs/05 GET /providers).",
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/ProviderCapabilities"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "model",
+          "configured",
+          "capabilities"
+        ],
+        "title": "ProviderInfo",
+        "type": "object"
+      },
+      "ProvidersInfo": {
+        "description": "GET /providers envelope: what's active + every configurable provider.",
+        "properties": {
+          "active": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "embedder": {
+            "title": "Embedder",
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderInfo"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "active",
+          "embedder",
+          "providers"
+        ],
+        "title": "ProvidersInfo",
+        "type": "object"
+      },
       "RepoCostReport": {
         "description": "GET /cost/repo/{repo_id} envelope (docs/20 \u00a720.4).",
         "properties": {
@@ -1436,6 +1527,25 @@
           }
         },
         "summary": "Index Repo"
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "description": "List the active provider(s) and every configurable LLM provider's capabilities.",
+        "operationId": "providers_api_v1_providers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvidersInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Providers"
       }
     },
     "/api/v1/repo-gaps/{repo_id}": {

@@ -9,24 +9,40 @@ from archintel.core.providers.embeddings import (
     LocalHashEmbeddingProvider,
     SentenceTransformerEmbeddingProvider,
 )
+from archintel.core.providers.fallback import FallbackLLMProvider
+from archintel.core.providers.gemini import GeminiProvider
 from archintel.core.providers.groq import GroqProvider
+from archintel.core.providers.ollama import OllamaProvider
+
+LLM_PROVIDERS = ("claude", "groq", "gemini", "ollama")
+
+
+def build_one_llm(name: str, settings: Settings) -> LLMProvider:
+    """Construct a single named LLM provider."""
+    name = name.lower()
+    if name == "claude":
+        return ClaudeProvider(settings.anthropic_api_key, settings.claude_model)
+    if name == "groq":
+        return GroqProvider(settings.groq_api_key, settings.groq_model)
+    if name == "gemini":
+        return GeminiProvider(settings.gemini_api_key, settings.gemini_model)
+    if name == "ollama":
+        return OllamaProvider(settings.ollama_model, base_url=settings.ollama_base_url)
+    raise ValueError(
+        f"Unsupported LLM provider {name!r} (supported: {', '.join(LLM_PROVIDERS)})."
+    )
 
 
 def build_llm(settings: Settings) -> LLMProvider:
-    """Construct the configured LLM provider.
+    """Construct the configured LLM provider, wrapping the fallback chain if set.
 
-    Phase 0 supports Claude (primary) and Groq (OpenAI-compatible, added for testing/dev).
-    Gemini/Ollama and the full fallback chain arrive in Phase 7.
+    `LLM_FALLBACK_CHAIN` (comma-separated, e.g. `claude,gemini,ollama`) builds a
+    FallbackLLMProvider that fails over in order (docs/02 §2.5). Empty ⇒ just `LLM_PROVIDER`.
     """
-    provider = settings.llm_provider.lower()
-    if provider == "claude":
-        return ClaudeProvider(settings.anthropic_api_key, settings.claude_model)
-    if provider == "groq":
-        return GroqProvider(settings.groq_api_key, settings.groq_model)
-    raise ValueError(
-        f"Unsupported LLM_PROVIDER={provider!r} (Phase 0 supports 'claude' or 'groq'). "
-        "Gemini/Ollama arrive in Phase 7."
-    )
+    chain = [p.strip() for p in settings.llm_fallback_chain.split(",") if p.strip()]
+    if chain:
+        return FallbackLLMProvider([build_one_llm(p, settings) for p in chain])
+    return build_one_llm(settings.llm_provider, settings)
 
 
 def build_embedder(settings: Settings) -> EmbeddingProvider:

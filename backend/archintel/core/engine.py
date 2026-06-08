@@ -22,6 +22,7 @@ from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
 from archintel.core.models.graph import GraphSlice
 from archintel.core.models.health import HealthReport
+from archintel.core.models.provider import ProviderInfo, ProvidersInfo
 from archintel.core.models.repo import RepoRecord, RepoStatus
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.providers.factory import build_embedder, build_llm
@@ -202,6 +203,27 @@ class ArchIntelEngine:
         """List all registered repos."""
         return self.registry.list_all()
 
+    # ── providers (docs/05, Phase 7) ──
+    def providers_info(self) -> ProvidersInfo:
+        """Report the active provider(s) + every configurable LLM provider's capabilities."""
+        from archintel.core.providers.factory import LLM_PROVIDERS, build_one_llm
+
+        active = self.llm.chain if hasattr(self.llm, "chain") else [self.llm.name]
+        configured = {
+            "claude": bool(self.settings.anthropic_api_key),
+            "groq": bool(self.settings.groq_api_key),
+            "gemini": bool(self.settings.gemini_api_key),
+            "ollama": True,  # local daemon; no key (reachability checked at call time)
+        }
+        infos: list[ProviderInfo] = []
+        for name in LLM_PROVIDERS:
+            prov = build_one_llm(name, self.settings)
+            infos.append(ProviderInfo(
+                name=name, model=getattr(prov, "_model", ""),
+                configured=configured.get(name, False), capabilities=prov.capabilities(),
+            ))
+        return ProvidersInfo(active=list(active), embedder=self.embedder.name, providers=infos)
+
     def get_chunk(self, repo_id: str, chunk_id: str) -> ChunkView:
         """Fetch a single chunk for citation drill-down (docs/05 §5.7)."""
         if self.registry.get(repo_id) is None:
@@ -231,17 +253,28 @@ class ArchIntelEngine:
             raise RepoNotReadyError(repo_id)
         return record
 
+    def _orchestrator_for(self, req: ChatRequest) -> ChatOrchestrator:
+        """Use the default orchestrator, or a one-off with a per-request provider override."""
+        if req.provider and req.provider.lower() != self.llm.name.lower():
+            from archintel.core.providers.factory import build_one_llm
+            llm = build_one_llm(req.provider, self.settings)
+            return ChatOrchestrator(
+                self._retriever, llm, self.gaps_store,
+                graph=self.graph, chroma=self.chroma, embedder=self.embedder, meter=self.meter,
+            )
+        return self._chat
+
     def chat(self, req: ChatRequest) -> ChatResponse:
         """Answer a question (non-streaming)."""
         record = self._require_ready(req.repo_id)
-        return self._chat.answer(
+        return self._orchestrator_for(req).answer(
             req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
         )
 
     async def chat_stream(self, req: ChatRequest) -> AsyncIterator[tuple[str, object]]:
         """Answer a question (streaming SSE events)."""
         record = self._require_ready(req.repo_id)
-        async for event in self._chat.stream(
+        async for event in self._orchestrator_for(req).stream(
             req, repo_name=f"{record.owner}/{record.name}", commit_sha=record.commit_sha or ""
         ):
             yield event

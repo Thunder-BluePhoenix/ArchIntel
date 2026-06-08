@@ -86,7 +86,7 @@ Full prerequisites, per-interface dev loops, and troubleshooting are in [docs/23
 ## Core stack
 
 - **Vector DB:** ChromaDB
-- **LLM:** Multi-provider, abstracted behind a provider interface — Claude (primary) → Gemini (fallback) → Ollama (local/offline).
+- **LLM:** Multi-provider behind one interface — Claude, Groq, Gemini, Ollama — with a configurable fallback chain (e.g. `claude,gemini,ollama`) that fails over transparently. ✅ built (Phase 7)
 - **Parsing:** Python `ast` for Python; `tree-sitter` for JS/TS (and future languages).
 
 ## Contributing

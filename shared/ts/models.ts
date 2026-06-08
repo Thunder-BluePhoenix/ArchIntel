@@ -269,6 +269,19 @@ export interface ProviderCapabilities {
   max_output_tokens: number;
 }
 
+export interface ProviderInfo {
+  name: string;
+  model: string;
+  configured: boolean;
+  capabilities: ProviderCapabilities;
+}
+
+export interface ProvidersInfo {
+  active: string[];
+  embedder: string;
+  providers: ProviderInfo[];
+}
+
 export interface RepoCostReport {
   repo_id: string;
   total_usd: number;

@@ -34,6 +34,8 @@ from archintel.core.models.provider import (
     CompletionChunk,
     EmbeddingResult,
     ProviderCapabilities,
+    ProviderInfo,
+    ProvidersInfo,
 )
 from archintel.core.models.repo import (
     IndexRequest,
@@ -71,6 +73,8 @@ __all__ = [
     "SubScores",
     "Completion",
     "CompletionChunk",
+    "ProviderInfo",
+    "ProvidersInfo",
     "EmbeddingResult",
     "ProviderCapabilities",
     "IndexRequest",

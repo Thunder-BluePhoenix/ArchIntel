@@ -14,6 +14,7 @@ export const API_OPERATIONS: ApiOperation[] = [
   { id: "cost_summary_api_v1_cost_summary_get", method: "GET", path: "/api/v1/cost/summary" },
   { id: "healthz_api_v1_healthz_get", method: "GET", path: "/api/v1/healthz" },
   { id: "index_repo_api_v1_index_repo_post", method: "POST", path: "/api/v1/index-repo" },
+  { id: "providers_api_v1_providers_get", method: "GET", path: "/api/v1/providers" },
   { id: "repo_gaps_api_v1_repo_gaps__repo_id__get", method: "GET", path: "/api/v1/repo-gaps/{repo_id}" },
   { id: "repo_graph_api_v1_repo_graph__repo_id__get", method: "GET", path: "/api/v1/repo-graph/{repo_id}" },
   { id: "repo_health_api_v1_repo_health__repo_id__get", method: "GET", path: "/api/v1/repo-health/{repo_id}" },

@@ -25,6 +25,15 @@ class Settings(BaseSettings):
     # Groq (OpenAI-compatible) — added for testing/dev (no Anthropic key required).
     groq_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
+    # Gemini (Google) — cloud fallback (docs/02 §2.5 chain).
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    # Ollama — local/offline last resort (no key; runs against a local daemon).
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1"
+    # Fallback chain: comma-separated provider names tried in order (docs/02 §2.5, docs/26 §3).
+    # Empty ⇒ just use `llm_provider`. Each hop advances only on a *retryable* failure.
+    llm_fallback_chain: str = ""
 
     # ── Embeddings ──
     embedding_provider: str = "local"
