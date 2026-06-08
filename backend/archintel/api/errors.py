@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from archintel.core.cost.meter import CostCapError
 from archintel.core.engine import (
     ChunkNotFoundError,
     RepoNotFoundError,
@@ -63,6 +64,13 @@ def install_error_handlers(app: FastAPI) -> None:
             status_code=422,
             content=_envelope("focus_not_found", "Graph focus symbol not found",
                               {"focus": str(exc)}),
+        )
+
+    @app.exception_handler(CostCapError)
+    async def _cost_cap(_: Request, exc: CostCapError) -> JSONResponse:
+        return JSONResponse(
+            status_code=429,
+            content=_envelope("cost_cap_exceeded", str(exc)),
         )
 
     @app.exception_handler(NonRetryableProviderError)

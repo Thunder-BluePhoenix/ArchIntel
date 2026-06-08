@@ -133,6 +133,69 @@
         "title": "ChunkView",
         "type": "object"
       },
+      "CostBucket": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "local": {
+            "default": false,
+            "title": "Local",
+            "type": "boolean"
+          },
+          "usd": {
+            "title": "Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "usd"
+        ],
+        "title": "CostBucket",
+        "type": "object"
+      },
+      "CostSummary": {
+        "description": "GET /cost/summary envelope (docs/20 \u00a720.4).",
+        "properties": {
+          "by_operation": {
+            "items": {
+              "$ref": "#/components/schemas/CostBucket"
+            },
+            "title": "By Operation",
+            "type": "array"
+          },
+          "by_provider": {
+            "items": {
+              "$ref": "#/components/schemas/CostBucket"
+            },
+            "title": "By Provider",
+            "type": "array"
+          },
+          "by_repo": {
+            "items": {
+              "$ref": "#/components/schemas/CostBucket"
+            },
+            "title": "By Repo",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_usd",
+          "period"
+        ],
+        "title": "CostSummary",
+        "type": "object"
+      },
       "Gap": {
         "properties": {
           "confidence": {
@@ -829,6 +892,52 @@
         "title": "IndexRequest",
         "type": "object"
       },
+      "RepoCostReport": {
+        "description": "GET /cost/repo/{repo_id} envelope (docs/20 \u00a720.4).",
+        "properties": {
+          "by_operation": {
+            "items": {
+              "$ref": "#/components/schemas/CostBucket"
+            },
+            "title": "By Operation",
+            "type": "array"
+          },
+          "embed_tokens": {
+            "default": 0,
+            "title": "Embed Tokens",
+            "type": "integer"
+          },
+          "index_cost_usd": {
+            "title": "Index Cost Usd",
+            "type": "number"
+          },
+          "llm_completion_tokens": {
+            "default": 0,
+            "title": "Llm Completion Tokens",
+            "type": "integer"
+          },
+          "llm_prompt_tokens": {
+            "default": 0,
+            "title": "Llm Prompt Tokens",
+            "type": "integer"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "total_usd": {
+            "title": "Total Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "repo_id",
+          "total_usd",
+          "index_cost_usd"
+        ],
+        "title": "RepoCostReport",
+        "type": "object"
+      },
       "RepoState": {
         "enum": [
           "queued",
@@ -893,6 +1002,11 @@
               }
             ],
             "title": "Gaps Computed At"
+          },
+          "index_cost_usd": {
+            "default": 0.0,
+            "title": "Index Cost Usd",
+            "type": "number"
           },
           "progress": {
             "default": 0.0,
@@ -1118,6 +1232,65 @@
           }
         },
         "summary": "Get Chunk"
+      }
+    },
+    "/api/v1/cost/repo/{repo_id}": {
+      "get": {
+        "description": "Per-repo cost breakdown (index cost + per-operation + token totals).",
+        "operationId": "cost_repo_api_v1_cost_repo__repo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoCostReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cost Repo"
+      }
+    },
+    "/api/v1/cost/summary": {
+      "get": {
+        "description": "Total spend with by-repo / by-provider / by-operation breakdowns.",
+        "operationId": "cost_summary_api_v1_cost_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cost Summary"
       }
     },
     "/api/v1/healthz": {

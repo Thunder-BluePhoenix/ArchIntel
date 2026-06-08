@@ -1,0 +1,46 @@
+# LLM + embedding pricing (docs/20 §20.2). USD per 1M tokens. Illustrative rates as of
+# 2026-06 — verify against current provider pricing. `local: true` ⇒ no API cost (Ollama /
+# local embedders). The loader (core/cost/pricing.py) falls back to a built-in copy of this
+# table if PyYAML or this file is unavailable, so pricing always resolves.
+models:
+  - provider: claude
+    model: claude-opus-4-8
+    input_per_1m: 15.00
+    output_per_1m: 75.00
+    effective_date: 2026-06-01
+  - provider: claude
+    model: claude-sonnet
+    input_per_1m: 3.00
+    output_per_1m: 15.00
+  - provider: claude
+    model: claude-haiku
+    input_per_1m: 0.80
+    output_per_1m: 4.00
+  - provider: groq
+    model: llama-3.3-70b-versatile
+    input_per_1m: 0.59
+    output_per_1m: 0.79
+  - provider: groq
+    model: "*"
+    input_per_1m: 0.30
+    output_per_1m: 0.60
+  - provider: ollama
+    model: "*"
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    local: true
+  # embedders (input tokens only)
+  - provider: embedding
+    model: voyage-code-3
+    input_per_1m: 0.12
+    output_per_1m: 0.0
+  - provider: embedding
+    model: all-MiniLM-L6-v2
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    local: true
+  - provider: embedding
+    model: hash-bow-512
+    input_per_1m: 0.0
+    output_per_1m: 0.0
+    local: true

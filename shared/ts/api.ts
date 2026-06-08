@@ -10,6 +10,8 @@ export interface ApiOperation { id: string; method: string; path: string; }
 export const API_OPERATIONS: ApiOperation[] = [
   { id: "chat_api_v1_chat_post", method: "POST", path: "/api/v1/chat" },
   { id: "get_chunk_api_v1_chunks__repo_id___chunk_id__get", method: "GET", path: "/api/v1/chunks/{repo_id}/{chunk_id}" },
+  { id: "cost_repo_api_v1_cost_repo__repo_id__get", method: "GET", path: "/api/v1/cost/repo/{repo_id}" },
+  { id: "cost_summary_api_v1_cost_summary_get", method: "GET", path: "/api/v1/cost/summary" },
   { id: "healthz_api_v1_healthz_get", method: "GET", path: "/api/v1/healthz" },
   { id: "index_repo_api_v1_index_repo_post", method: "POST", path: "/api/v1/index-repo" },
   { id: "repo_gaps_api_v1_repo_gaps__repo_id__get", method: "GET", path: "/api/v1/repo-gaps/{repo_id}" },

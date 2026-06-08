@@ -13,6 +13,7 @@ from collections import Counter
 import structlog
 
 from archintel.core.chunking.registry import default_chunkers, pick_chunker
+from archintel.core.cost.meter import CostMeter
 from archintel.core.gaps.runner import run_detectors
 from archintel.core.graph.builder import build_call_graph
 from archintel.core.graph.store import GraphStore
@@ -47,6 +48,7 @@ class IngestionPipeline:
         graph: GraphStore,
         gaps: GapStore,
         health: HealthStore,
+        meter: CostMeter,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
     ) -> None:
@@ -58,6 +60,7 @@ class IngestionPipeline:
         self._graph = graph
         self._gaps = gaps
         self._health = health
+        self._meter = meter
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
 
@@ -164,13 +167,24 @@ class IngestionPipeline:
             removed = list(existing - new_ids)
             self._chroma.delete_chunks(repo_id, removed)
 
+            # cost cap: reject before incurring embedding cost if the estimate exceeds the cap
+            embed_texts = [build_embedding_text(c) for c in to_upsert]
+            self._meter.check_index_budget(
+                self._embedder.name, CostMeter.estimate_tokens(embed_texts)
+            )
+
             # Respect the embedder's preferred max batch size (docs/06 §6.3).
             max_batch = getattr(self._embedder, "max_batch", self._embed_batch)
             batch_size = min(self._embed_batch, max_batch)
             for start in range(0, len(to_upsert), batch_size):
                 batch = to_upsert[start : start + batch_size]
-                vectors = self._embedder.embed(build_embedding_text(c) for c in batch)
+                texts = embed_texts[start : start + batch_size]
+                vectors = self._embedder.embed(texts)
                 self._chroma.upsert_chunks(repo_id, batch, vectors)
+                self._meter.record_embed(
+                    "embedding", self._embedder.name, repo_id=repo_id,
+                    embed_tokens=CostMeter.estimate_tokens(texts),
+                )
                 done = min(start + self._embed_batch, len(to_upsert))
                 self._registry.set_progress(
                     repo_id,

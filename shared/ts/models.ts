@@ -24,6 +24,7 @@ export interface ChatResponse {
   model_used: string;
   usage?: Record<string, number>;
   latency_ms?: number;
+  estimated_cost_usd?: number;
   gaps_referenced?: string[];
 }
 
@@ -94,6 +95,20 @@ export interface CompletionChunk {
   delta: string;
   done?: boolean;
   usage?: Record<string, number> | null;
+}
+
+export interface CostBucket {
+  key: string;
+  usd: number;
+  local?: boolean;
+}
+
+export interface CostSummary {
+  total_usd: number;
+  period: string;
+  by_repo?: CostBucket[];
+  by_provider?: CostBucket[];
+  by_operation?: CostBucket[];
 }
 
 export interface EmbeddingResult {
@@ -254,6 +269,16 @@ export interface ProviderCapabilities {
   max_output_tokens: number;
 }
 
+export interface RepoCostReport {
+  repo_id: string;
+  total_usd: number;
+  index_cost_usd: number;
+  by_operation?: CostBucket[];
+  embed_tokens?: number;
+  llm_prompt_tokens?: number;
+  llm_completion_tokens?: number;
+}
+
 export interface RepoRecord {
   repo_id: string;
   repo_url: string;
@@ -281,6 +306,7 @@ export interface RepoStatus {
   gap_count?: number;
   gaps_computed_at?: number | null;
   gaps_commit_sha?: string | null;
+  index_cost_usd?: number;
   error?: string | null;
 }
 

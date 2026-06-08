@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     # ── Retrieval ──
     default_top_k: int = 12
 
+    # ── Cost tracking + caps (docs/20) ──
+    user_id: str = "local"                 # owner attribution (single value until Phase 7 auth)
+    max_index_cost_usd: float = 5.00       # reject an index whose estimated cost exceeds this
+    max_user_monthly_usd: float = 50.00    # block once a user's monthly spend exceeds this
+    cost_warn_fraction: float = 0.80       # warn at 80% of a cap
+    cost_caps_enabled: bool = False        # off by default (local/single-user pays their own bill)
+
     # ── Logging ──
     log_level: str = "info"
 

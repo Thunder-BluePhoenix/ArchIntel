@@ -41,4 +41,5 @@ class ChatResponse(BaseModel):
     model_used: str
     usage: dict[str, int] = Field(default_factory=dict)
     latency_ms: int = 0
+    estimated_cost_usd: float = 0.0  # this answer's LLM cost (docs/20 §20.4)
     gaps_referenced: list[str] = Field(default_factory=list)  # gap_ids surfaced (docs/09 §9.2)

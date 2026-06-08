@@ -10,6 +10,7 @@ import type {
   HealthReport,
   IndexRequest,
   IndexResponse,
+  RepoCostReport,
   RepoStatus,
 } from "@/lib/types";
 
@@ -67,6 +68,10 @@ export const api = {
 
   repoHealth(repoId: string): Promise<HealthReport> {
     return request<HealthReport>(`/repo-health/${encodeURIComponent(repoId)}`);
+  },
+
+  repoCost(repoId: string): Promise<RepoCostReport> {
+    return request<RepoCostReport>(`/cost/repo/${encodeURIComponent(repoId)}`);
   },
 
   repoGraph(

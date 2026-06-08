@@ -9,9 +9,10 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator
 
+from archintel.core.cost.meter import CostMeter
 from archintel.core.graph.store import GraphStore
 from archintel.core.models.chat import ChatRequest, ChatResponse, Citation
-from archintel.core.models.provider import CompletionChunk
+from archintel.core.models.provider import Completion, CompletionChunk
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.reasoning import gap_inject
 from archintel.core.reasoning.intent import classify
@@ -33,6 +34,7 @@ class ChatOrchestrator:
         graph: GraphStore | None = None,
         chroma: ChromaStore | None = None,
         embedder: EmbeddingProvider | None = None,
+        meter: CostMeter | None = None,
     ) -> None:
         self._retriever = retriever
         self._llm = llm
@@ -40,6 +42,7 @@ class ChatOrchestrator:
         self._graph = graph
         self._chroma = chroma
         self._embedder = embedder
+        self._meter = meter
 
     def _prepare(
         self, req: ChatRequest, repo_name: str, commit_sha: str
@@ -88,11 +91,17 @@ class ChatOrchestrator:
     def answer(self, req: ChatRequest, *, repo_name: str, commit_sha: str) -> ChatResponse:
         """Non-streaming answer."""
         started = time.time()
+        if self._meter is not None:
+            self._meter.check_user_budget()  # raises CostCapError → 429
         prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
         completion = self._llm.complete(
             [{"role": "user", "content": prompt}],
             system=ACTIVE_SYSTEM_PROMPT,
             max_tokens=1024,
+        )
+        cost = (
+            self._meter.record_llm(completion, repo_id=req.repo_id, operation="chat")
+            if self._meter is not None else 0.0
         )
         return ChatResponse(
             repo_id=req.repo_id,
@@ -102,6 +111,7 @@ class ChatOrchestrator:
             model_used=completion.model,
             usage=completion.usage,
             latency_ms=int((time.time() - started) * 1000),
+            estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
         )
 
@@ -110,6 +120,8 @@ class ChatOrchestrator:
     ) -> AsyncIterator[tuple[str, object]]:
         """Yield ("citations", [...]), then ("token", delta)*, then ("done"|"error", ...)."""
         started = time.time()
+        if self._meter is not None:
+            self._meter.check_user_budget()  # raises CostCapError → surfaced as SSE error/429
         prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
         yield "citations", citations
 
@@ -135,14 +147,22 @@ class ChatOrchestrator:
             }
             return
 
+        model_used = getattr(self._llm, "_model", "")
+        cost = 0.0
+        if self._meter is not None:
+            completion = Completion(
+                text="".join(parts), model=model_used, provider=self._llm.name, usage=usage
+            )
+            cost = self._meter.record_llm(completion, repo_id=req.repo_id, operation="chat")
         response = ChatResponse(
             repo_id=req.repo_id,
             answer="".join(parts),
             citations=citations,
             provider_used=self._llm.name,
-            model_used=getattr(self._llm, "_model", ""),
+            model_used=model_used,
             usage=usage,
             latency_ms=int((time.time() - started) * 1000),
+            estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
         )
         yield "done", response

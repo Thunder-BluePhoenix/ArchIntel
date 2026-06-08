@@ -74,4 +74,5 @@ class RepoStatus(BaseModel):
     gap_count: int = 0                    # Phase 3 negative retrieval
     gaps_computed_at: int | None = None   # docs/09 §9.5.3
     gaps_commit_sha: str | None = None
+    index_cost_usd: float = 0.0           # cost of indexing this repo (docs/20 §20.4)
     error: str | None = None

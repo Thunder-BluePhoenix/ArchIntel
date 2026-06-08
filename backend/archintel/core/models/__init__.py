@@ -12,6 +12,7 @@ from archintel.core.models.chat import (
 )
 from archintel.core.models.chunk import Chunk, ChunkType, Language
 from archintel.core.models.chunkview import ChunkView
+from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
 from archintel.core.models.gap import (
     Gap,
     GapEvidence,
@@ -50,7 +51,10 @@ __all__ = [
     "Chunk",
     "ChunkType",
     "ChunkView",
+    "CostBucket",
+    "CostSummary",
     "Gap",
+    "RepoCostReport",
     "GapEvidence",
     "GapFamily",
     "GapType",

@@ -59,6 +59,15 @@ export function useHealth(repoId: string) {
   });
 }
 
+/** Fetch the per-repo cost report (docs/20). */
+export function useRepoCost(repoId: string) {
+  return useQuery({
+    queryKey: ["repo-cost", repoId],
+    queryFn: () => api.repoCost(repoId),
+    enabled: !!repoId,
+  });
+}
+
 /** Fetch ranked gaps for a repo, filtered by family/severity (docs/05 §5.5). */
 export function useGaps(
   repoId: string,

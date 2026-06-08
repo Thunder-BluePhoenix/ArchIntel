@@ -204,6 +204,23 @@ export interface GraphSlice {
   stats: Record<string, number>;
 }
 
+// ── Cost (docs/20) ──
+export interface CostBucket {
+  key: string;
+  usd: number;
+  local: boolean;
+}
+
+export interface RepoCostReport {
+  repo_id: string;
+  total_usd: number;
+  index_cost_usd: number;
+  by_operation: CostBucket[];
+  embed_tokens: number;
+  llm_prompt_tokens: number;
+  llm_completion_tokens: number;
+}
+
 export interface ApiError {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }

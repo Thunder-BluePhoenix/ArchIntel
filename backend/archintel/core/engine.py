@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from archintel.config import Settings
+from archintel.core.cost.meter import CostMeter
 from archintel.core.graph.slice import build_slice
 from archintel.core.graph.store import GraphStore
 from archintel.core.health.report import build_health_report
@@ -18,6 +19,7 @@ from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunkview import ChunkView
+from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
 from archintel.core.models.graph import GraphSlice
 from archintel.core.models.health import HealthReport
 from archintel.core.models.repo import RepoRecord, RepoStatus
@@ -26,6 +28,7 @@ from archintel.core.providers.factory import build_embedder, build_llm
 from archintel.core.reasoning.chat import ChatOrchestrator
 from archintel.core.retrieval.retriever import Retriever
 from archintel.core.store.chroma import ChromaStore
+from archintel.core.store.coststore import CostStore
 from archintel.core.store.gapstore import GapPage, GapStore
 from archintel.core.store.healthstore import HealthStore
 from archintel.core.store.registry import RepoRegistry
@@ -62,6 +65,13 @@ class ArchIntelEngine:
         self.graph = GraphStore(settings.sqlite_path)
         self.gaps_store = GapStore(settings.sqlite_path)
         self.health_store = HealthStore(settings.sqlite_path)
+        self.cost_store = CostStore(settings.sqlite_path)
+        self.meter = CostMeter(
+            self.cost_store, user_id=settings.user_id,
+            max_index_cost_usd=settings.max_index_cost_usd,
+            max_user_monthly_usd=settings.max_user_monthly_usd,
+            caps_enabled=settings.cost_caps_enabled,
+        )
         self._cloner = Cloner(
             settings.repo_cache_dir, settings.github_token, settings.clone_timeout_s
         )
@@ -75,12 +85,13 @@ class ArchIntelEngine:
             graph=self.graph,
             gaps=self.gaps_store,
             health=self.health_store,
+            meter=self.meter,
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
         self._chat = ChatOrchestrator(
             self._retriever, self.llm, self.gaps_store,
-            graph=self.graph, chroma=self.chroma, embedder=self.embedder,
+            graph=self.graph, chroma=self.chroma, embedder=self.embedder, meter=self.meter,
         )
 
     # ── identity ──
@@ -114,7 +125,35 @@ class ArchIntelEngine:
         status.gap_count = self.gaps_store.count(repo_id)
         status.gaps_computed_at = computed_at
         status.gaps_commit_sha = gaps_sha
+        status.index_cost_usd = self.cost_store.repo_index_cost(repo_id)
         return status
+
+    # ── cost (docs/20 §20.4) ──
+    @staticmethod
+    def _buckets(rows: list[tuple[str, float, bool]]) -> list[CostBucket]:
+        return [CostBucket(key=k, usd=usd, local=loc) for k, usd, loc in rows]
+
+    def cost_summary(self) -> CostSummary:
+        """Total spend with by-repo / by-provider / by-operation breakdowns."""
+        s = self.cost_store.summary()
+        return CostSummary(
+            total_usd=s["total_usd"], period="all-time",
+            by_repo=self._buckets(s["by_repo"]),
+            by_provider=self._buckets(s["by_provider"]),
+            by_operation=self._buckets(s["by_operation"]),
+        )
+
+    def cost_repo(self, repo_id: str) -> RepoCostReport:
+        """Per-repo cost breakdown (raises if the repo is unknown)."""
+        if self.registry.get(repo_id) is None:
+            raise RepoNotFoundError(repo_id)
+        r = self.cost_store.repo_report(repo_id)
+        return RepoCostReport(
+            repo_id=repo_id, total_usd=r["total_usd"], index_cost_usd=r["index_cost_usd"],
+            by_operation=self._buckets(r["by_operation"]),
+            embed_tokens=r["embed_tokens"], llm_prompt_tokens=r["llm_prompt_tokens"],
+            llm_completion_tokens=r["llm_completion_tokens"],
+        )
 
     def gaps(
         self,
