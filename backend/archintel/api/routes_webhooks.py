@@ -29,6 +29,10 @@ def _norm(url: str) -> str:
     return url.rstrip("/").removesuffix(".git").lower()
 
 
+def _json(status: int, body: dict) -> JSONResponse:
+    return JSONResponse(status_code=status, content=body)
+
+
 @router.post("/webhooks/github")
 async def github_webhook(
     request: Request,
@@ -41,19 +45,19 @@ async def github_webhook(
     secret = engine.settings.github_webhook_secret
 
     if not secret:
-        return JSONResponse(503, {"error": {"code": "webhook_not_configured",
-                                            "message": "GITHUB_WEBHOOK_SECRET is not set"}})
+        return _json(503, {"error": {"code": "webhook_not_configured",
+                                     "message": "GITHUB_WEBHOOK_SECRET is not set"}})
     if not verify_signature(secret, body, sig):
-        log.warning("webhook.bad_signature", event=event)  # audited
-        return JSONResponse(401, {"error": {"code": "invalid_signature",
-                                            "message": "signature verification failed"}})
+        log.warning("webhook.bad_signature", gh_event=event)  # audited
+        return _json(401, {"error": {"code": "invalid_signature",
+                                     "message": "signature verification failed"}})
 
     if event == "ping":
-        return JSONResponse(200, {"ok": True, "pong": True})
+        return _json(200, {"ok": True, "pong": True})
     if event == "pull_request":
-        return JSONResponse(200, {"ok": True, "reindex": False, "reason": "pull_request noted"})
+        return _json(200, {"ok": True, "reindex": False, "reason": "pull_request noted"})
     if event != "push":
-        return JSONResponse(200, {"ok": True, "reason": f"ignored event {event!r}"})
+        return _json(200, {"ok": True, "reason": f"ignored event {event!r}"})
 
     payload = json.loads(body)
     records = engine.list_indexed()
@@ -67,15 +71,15 @@ async def github_webhook(
         tracked_branch_of=lambda url: (find(url).ref if find(url) else None),
     )
     if not decision.should_reindex:
-        return JSONResponse(200, {"ok": True, "reindex": False, "reason": decision.reason})
+        return _json(200, {"ok": True, "reindex": False, "reason": decision.reason})
 
     rec = find(decision.repo_url or "")
     if rec is None:
-        return JSONResponse(200, {"ok": True, "reindex": False, "reason": "repo not registered"})
+        return _json(200, {"ok": True, "reindex": False, "reason": "repo not registered"})
     if rec.repo_id in _inflight:
         log.info("webhook.coalesced", repo_id=rec.repo_id, after=decision.after)
-        return JSONResponse(200, {"ok": True, "reindex": False,
-                                  "reason": "coalesced (re-index already pending)"})
+        return _json(200, {"ok": True, "reindex": False,
+                           "reason": "coalesced (re-index already pending)"})
 
     _inflight.add(rec.repo_id)
     inner = make_index_job(engine, rec.repo_url, rec.ref, True)  # force: content changed
@@ -89,5 +93,5 @@ async def github_webhook(
     queue.submit(rec.repo_id, job)
     log.info("webhook.reindex", repo_id=rec.repo_id, ref=decision.ref, after=decision.after,
              reindex_reason="webhook")
-    return JSONResponse(202, {"ok": True, "reindex": True, "repo_id": rec.repo_id,
-                              "ref": decision.ref, "reindex_reason": "webhook"})
+    return _json(202, {"ok": True, "reindex": True, "repo_id": rec.repo_id,
+                       "ref": decision.ref, "reindex_reason": "webhook"})
