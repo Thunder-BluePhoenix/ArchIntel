@@ -38,7 +38,10 @@ def build_llm(settings: Settings) -> LLMProvider:
 
     `LLM_FALLBACK_CHAIN` (comma-separated, e.g. `claude,gemini,ollama`) builds a
     FallbackLLMProvider that fails over in order (docs/02 §2.5). Empty ⇒ just `LLM_PROVIDER`.
+    SYNAPSEOS_MODE pins the local Ollama code model — zero external calls (docs/22 §22.6).
     """
+    if settings.synapseos_mode:
+        return OllamaProvider(settings.ollama_code_model, base_url=settings.ollama_base_url)
     chain = [p.strip() for p in settings.llm_fallback_chain.split(",") if p.strip()]
     if chain:
         return FallbackLLMProvider([build_one_llm(p, settings) for p in chain])

@@ -11,27 +11,31 @@ from collections.abc import AsyncIterator
 
 from archintel.config import Settings
 from archintel.core.cost.meter import CostMeter
-from archintel.core.graph.slice import build_slice
+from archintel.core.graph.slice import GraphFocusNotFound, build_slice
 from archintel.core.graph.store import GraphStore
 from archintel.core.health.report import build_health_report
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
+from archintel.core.models.chunk import Chunk
 from archintel.core.models.chunkview import ChunkView
 from archintel.core.models.cost import CostBucket, CostSummary, RepoCostReport
 from archintel.core.models.diff import DiffChatRequest, DiffChatResponse
+from archintel.core.models.gap import Gap
 from archintel.core.models.graph import GraphQueryResult, GraphSlice
 from archintel.core.models.group import GroupGaps, GroupGraph, RepoGroup
 from archintel.core.models.health import HealthReport
 from archintel.core.models.provider import ProviderInfo, ProvidersInfo
 from archintel.core.models.repo import RepoRecord, RepoStatus
+from archintel.core.models.synapse import ConsistencyReport, Episode, StructuredRecall
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.providers.factory import build_embedder, build_llm
 from archintel.core.reasoning.chat import ChatOrchestrator
 from archintel.core.retrieval.retriever import Retriever
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.coststore import CostStore
+from archintel.core.store.episodestore import EpisodeStore
 from archintel.core.store.gapstore import GapPage, GapStore
 from archintel.core.store.groupstore import GroupStore
 from archintel.core.store.healthstore import HealthStore
@@ -71,6 +75,7 @@ class ArchIntelEngine:
         self.health_store = HealthStore(settings.sqlite_path)
         self.cost_store = CostStore(settings.sqlite_path)
         self.groups = GroupStore(settings.sqlite_path)
+        self.episodes = EpisodeStore(settings.sqlite_path)
         self.meter = CostMeter(
             self.cost_store, user_id=settings.user_id,
             max_index_cost_usd=settings.max_index_cost_usd,
@@ -449,6 +454,142 @@ class ArchIntelEngine:
             }
             return text, head_files
         raise ValueError("provide one of: diff, pr_url, or (base + head)")
+
+    # ── SynapseOS memory module (docs/22, Phase 8) ──
+    def _chunk_from_store(self, repo_id: str, chunk_id: str) -> Chunk | None:
+        """Reconstruct a Chunk from its stored Chroma document + metadata."""
+        import json
+
+        from archintel.core.models.chunk import ChunkType, Language
+
+        hit = self.chroma.get_chunk(repo_id, chunk_id)
+        if hit is None:
+            return None
+        m = hit.get("metadata", {})
+        try:
+            return Chunk(
+                chunk_id=chunk_id, repo_id=m.get("repo_id", repo_id),
+                type=ChunkType(m.get("type", "module")), name=m.get("name", ""),
+                file=m.get("path", ""), language=Language(m.get("language", "python")),
+                code=hit.get("document", ""), symbol_path=m.get("symbol_path", ""),
+                start_line=int(m.get("start_line", 0) or 0),
+                end_line=int(m.get("end_line", 0) or 0),
+                content_hash=m.get("content_hash", chunk_id),
+                docstring=m.get("docstring") or None,
+                imports=json.loads(m.get("imports", "[]")),
+                calls_out=json.loads(m.get("calls_out", "[]")),
+                called_by=json.loads(m.get("called_by", "[]")),
+                has_test=bool(m.get("has_test", False)),
+                is_exported=bool(m.get("is_exported", False)),
+                is_entrypoint=bool(m.get("is_entrypoint", False)),
+                embedding_model=m.get("embedding_model") or None,
+            )
+        except (ValueError, KeyError):
+            return None
+
+    def _intent_label(self, query: str) -> tuple[str, bool]:
+        from archintel.core.reasoning.intent import GAP_INJECT_SOFT_THRESHOLD, classify
+
+        qi = classify(query, embedder=self.embedder)
+        if qi.gap_shaped >= GAP_INJECT_SOFT_THRESHOLD or qi.inject_gaps:
+            return "gap_shaped", True
+        if qi.relational >= 1.0:
+            return "relational", False
+        return "factual", False
+
+    def recall(
+        self, repo_id: str, query: str, *, top_k: int = 12, expand_hops: int = 1,
+        session_id: str | None = None,
+    ) -> StructuredRecall:
+        """Structured recall (docs/22 §22.2.1): retrieve + graph-expand + gaps, NO LLM answer."""
+        self._require_ready(repo_id)
+        ctx = self._retriever.retrieve(repo_id, query, top_k, expand_hops=expand_hops)
+        intent_label, gap_shaped = self._intent_label(query)
+
+        chunks = [
+            c for c in (self._chunk_from_store(repo_id, cit.chunk_id) for cit in ctx.citations)
+            if c is not None
+        ]
+        # graph neighborhood around the top-ranked result
+        graph_slice = GraphSlice(repo_id=repo_id, level="symbol")
+        if ctx.citations:
+            try:
+                graph_slice = build_slice(
+                    self.graph, repo_id, level="symbol",
+                    focus=ctx.citations[0].symbol_path, depth=1,
+                )
+            except GraphFocusNotFound:
+                pass
+        gaps = (
+            self.gaps_store.gaps_for_chunks(repo_id, {c.chunk_id for c in ctx.citations})
+            if gap_shaped else []
+        )
+        episodes = self._recall_episodes(repo_id, query)
+        return StructuredRecall(
+            repo_id=repo_id, query=query, query_intent=intent_label, chunks=chunks,
+            graph_slice=graph_slice, gaps=gaps, citations=ctx.citations, episodes=episodes,
+        )
+
+    def _recall_episodes(self, repo_id: str, query: str) -> list[Episode]:
+        if not self.settings.episodic_memory_enabled:
+            return []
+        qv = self.embedder.embed([query])[0]
+        return self.episodes.relevant(repo_id, qv)
+
+    def remember(
+        self, repo_id: str, question: str, answer: str, citation_ids: list[str],
+        session_id: str | None = None,
+    ) -> None:
+        """Store a past Q&A for cross-session episodic recall (docs/22 §22.4)."""
+        if not self.settings.episodic_memory_enabled:
+            return
+        qv = self.embedder.embed([question])[0]
+        self.episodes.add(repo_id, session_id, question, answer, citation_ids, qv)
+
+    def check_before_write(self, repo_id: str, description: str) -> ConsistencyReport:
+        """Pre-write guardrail (docs/22 §22.3): similar code + conventions + conflicts."""
+        from archintel.core.synapseos import conventions as conv
+
+        self._require_ready(repo_id)
+        qv = self.embedder.embed([description])[0]
+        hits = self.chroma.query(repo_id, qv, 8)
+        similar = [
+            c for c in (self._chunk_from_store(repo_id, h["id"]) for h in hits) if c is not None
+        ]
+        nodes = self.graph.all_nodes(repo_id)
+        naming = conv.infer_naming(nodes)
+        calling = conv.infer_calling(similar)
+        conflicts = conv.name_conflicts(description, nodes)
+        # place the new symbol beside its nearest existing peer
+        parent = similar[0].parent_symbol if similar and similar[0].parent_symbol else (
+            similar[0].symbol_path.rsplit(".", 1)[0] if similar else ""
+        )
+        intended = conv.intended_name(description)
+        suggested = f"{parent}.{intended}" if parent else intended
+        confidence = round(min(1.0, (hits[0]["score"] if hits else 0.0)), 3)
+        return ConsistencyReport(
+            similar_existing=similar[:5], naming_conventions=naming,
+            calling_conventions=calling, potential_conflicts=conflicts,
+            suggested_symbol_path=suggested, confidence=confidence,
+        )
+
+    def recall_gaps(self, repo_id: str, family: str | None = None) -> list[Gap]:
+        return self.gaps(repo_id, family=family, limit=1000).gaps
+
+    def recall_graph(
+        self, repo_id: str, focus: str | None = None, depth: int = 2
+    ) -> GraphSlice:
+        return self.graph_slice(
+            repo_id, level="symbol" if focus else "module", focus=focus, depth=depth
+        )
+
+    def forget(self, repo_id: str) -> None:
+        """Full purge of a repo across all stores (docs/22 §22.2, docs/14 §14.4.3)."""
+        self.chroma.delete_repo(repo_id)
+        self.graph.replace_repo(repo_id, [], [], {})
+        self.gaps_store.replace_repo(repo_id, [], computed_at=0, commit_sha=None)
+        self.episodes.forget(repo_id)
+        self.registry.delete(repo_id)
 
     # ── health ──
     def health(self) -> dict[str, str]:

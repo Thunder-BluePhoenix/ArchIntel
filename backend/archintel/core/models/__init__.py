@@ -66,6 +66,11 @@ from archintel.core.models.repo import (
     RepoState,
     RepoStatus,
 )
+from archintel.core.models.synapse import (
+    ConsistencyReport,
+    Episode,
+    StructuredRecall,
+)
 
 __all__ = [
     "ChatMessage",
@@ -100,6 +105,9 @@ __all__ = [
     "GroupGraph",
     "GroupMemberRequest",
     "RepoGroup",
+    "ConsistencyReport",
+    "Episode",
+    "StructuredRecall",
     "HealthDragger",
     "HealthReport",
     "HealthScore",

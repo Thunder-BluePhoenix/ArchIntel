@@ -130,6 +130,11 @@ class RepoRegistry:
                 ),
             )
 
+    def delete(self, repo_id: str) -> None:
+        """Remove a repo's registry row (used by forget/purge, docs/22 §22.2)."""
+        with self._connect() as conn:
+            conn.execute("DELETE FROM repos WHERE repo_id=?", (repo_id,))
+
     def get(self, repo_id: str) -> RepoRecord | None:
         """Fetch a repo record, or None if unknown."""
         with self._connect() as conn:

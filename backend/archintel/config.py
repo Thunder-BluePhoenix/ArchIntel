@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     # ── Retrieval ──
     default_top_k: int = 12
 
+    # ── SynapseOS memory module (docs/22) ──
+    synapseos_mode: bool = False        # pin local providers + zero external calls (docs/22 §22.6)
+    episodic_memory_enabled: bool = True  # store/recall past Q&A per repo (docs/22 §22.4)
+    ollama_code_model: str = "qwen2.5-coder"  # local code model used in SynapseOS mode
+
     # ── Cost tracking + caps (docs/20) ──
     user_id: str = "local"                 # owner attribution (single value until Phase 7 auth)
     max_index_cost_usd: float = 5.00       # reject an index whose estimated cost exceeds this
