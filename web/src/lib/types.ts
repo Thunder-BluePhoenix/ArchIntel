@@ -208,6 +208,9 @@ export interface GraphNode {
   out_degree?: number;
   centrality?: number;
   module?: string | null;
+  // client-only: groups nodes into a per-repo compound box in the multi-repo canvas
+  group?: string;
+  groupLabel?: string;
 }
 
 export interface GraphEdge {

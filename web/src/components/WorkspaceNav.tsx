@@ -15,6 +15,13 @@ export function WorkspaceNav({ repoId }: { repoId: string }) {
   ];
   return (
     <nav className="flex items-center gap-1 border-b border-neutral-800 px-6 py-2 text-sm">
+      <Link
+        href="/"
+        className="mr-2 rounded-md px-2 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
+        title="Back to home"
+      >
+        ← Home
+      </Link>
       <span className="mr-3 font-mono text-xs text-neutral-500">{repoId}</span>
       {tabs.map((t) => {
         const active = pathname === t.href;

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 
 const REPOS_KEY = "archintel.session.repos";
 const GROUPS_KEY = "archintel.session.groups"; // memberKey → group_id
+const SELECTED_KEY = "archintel.session.selected"; // repo_ids included in the current view
 
 export interface SessionRepo {
   repo_id: string;
@@ -81,4 +82,92 @@ export function useSessionRepos(seed?: SessionRepo) {
   );
 
   return { repos, addRepo, removeRepo, groupFor };
+}
+
+// ── chat history (per workspace repo) ──
+const CONV_KEY = (repoId: string) => `archintel.conversations.${repoId}`;
+const MAX_CONVERSATIONS = 30;
+
+export interface Conversation {
+  id: string;
+  title: string;
+  turns: unknown[]; // ChatTurn[] — kept opaque here to avoid a hooks import cycle
+  updated_at: number;
+}
+
+export function newConversationId(): string {
+  return `c_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Persisted chat history for a workspace: list past conversations, restore, and save. */
+export function useConversations(repoId: string) {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+
+  useEffect(() => {
+    setConversations(read<Conversation[]>(CONV_KEY(repoId), []));
+  }, [repoId]);
+
+  const save = useCallback(
+    (id: string, turns: unknown[]) => {
+      if (turns.length === 0) return;
+      setConversations((prev) => {
+        const title = deriveTitle(turns);
+        const rest = prev.filter((c) => c.id !== id);
+        const next = [
+          { id, title, turns, updated_at: Date.now() },
+          ...rest,
+        ].slice(0, MAX_CONVERSATIONS);
+        write(CONV_KEY(repoId), next);
+        return next;
+      });
+    },
+    [repoId],
+  );
+
+  const get = useCallback(
+    (id: string) => conversations.find((c) => c.id === id),
+    [conversations],
+  );
+
+  return { conversations, save, get };
+}
+
+function deriveTitle(turns: unknown[]): string {
+  const first = (turns as { role: string; content: string }[]).find((t) => t.role === "user");
+  const text = first?.content ?? "New chat";
+  return text.length > 48 ? text.slice(0, 46) + "…" : text;
+}
+
+const memberKeyOf = (ids: string[]) => [...ids].sort().join("|");
+
+/** Shared, persisted set of repos the workspace is focused on (chat + Gaps/Graph/Health all
+ *  follow it). Seeded with the repo in the URL; opening a different repo focuses it fresh. */
+export function useSelection(seedId: string) {
+  const [selected, setSelectedState] = useState<string[]>([seedId]);
+
+  useEffect(() => {
+    const stored = read<string[]>(SELECTED_KEY, []);
+    const init = stored.length > 0 && stored.includes(seedId) ? stored : [seedId];
+    setSelectedState(init);
+    write(SELECTED_KEY, init);
+  }, [seedId]);
+
+  const persist = (ids: string[]) => {
+    const next = ids.length ? ids : [seedId];
+    setSelectedState(next);
+    write(SELECTED_KEY, next);
+  };
+
+  const toggle = (id: string) =>
+    setSelectedState((prev) => {
+      const next = prev.includes(id)
+        ? prev.length > 1
+          ? prev.filter((x) => x !== id)
+          : prev // keep at least one selected
+        : [...prev, id];
+      write(SELECTED_KEY, next);
+      return next;
+    });
+
+  return { selected, toggle, setSelected: persist, memberKeyOf };
 }

@@ -3,18 +3,22 @@
 import { useState } from "react";
 
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
+import { MultiGraphCanvas } from "@/components/graph/MultiGraphCanvas";
 import { NodeInspector } from "@/components/graph/NodeInspector";
+import { RepoSelectorBar } from "@/components/RepoSelectorBar";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 import { api } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
 import type { GraphNode, GraphQueryResult } from "@/lib/types";
+import { useWorkspaceState } from "@/lib/workspace";
 
 export default function GraphPage({ params }: { params: { repoId: string } }) {
   const { repoId } = params;
+  const ws = useWorkspaceState(repoId);
   const [level, setLevel] = useState("module");
   const [focus, setFocus] = useState("");
   const [appliedFocus, setAppliedFocus] = useState("");
-  const [selected, setSelected] = useState<GraphNode | null>(null);
+  const [selected, setSelected] = useState<{ repoId: string; node: GraphNode } | null>(null);
   const [explain, setExplain] = useState<{ loading: boolean; text: string } | null>(null);
   const [nl, setNl] = useState<GraphQueryResult | null>(null);
 
@@ -63,8 +67,11 @@ export default function GraphPage({ params }: { params: { repoId: string } }) {
   return (
     <main className="flex h-screen flex-col">
       <WorkspaceNav repoId={repoId} />
+      <RepoSelectorBar ws={ws} />
 
-      {/* Natural-language graph query (docs/19) */}
+      {/* Natural-language graph query (docs/19) — single-repo only */}
+      {!ws.multi && (
+      <>
       <div className="border-b border-neutral-800 px-6 py-2">
         <form
           onSubmit={(e) => { e.preventDefault(); runNlQuery(nlText); }}
@@ -127,19 +134,31 @@ export default function GraphPage({ params }: { params: { repoId: string } }) {
           </button>
         </div>
       </div>
+      </>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 p-3">
-          {isLoading && <p className="p-6 text-sm text-neutral-500">Building graph…</p>}
-          {error && <p className="p-6 text-sm text-red-400">Couldn&apos;t load the graph.</p>}
-          {data && data.nodes.length > 0 ? (
-            <GraphCanvas slice={data} onNodeClick={setSelected} />
+          {ws.multi ? (
+            <MultiGraphCanvas
+              repoIds={ws.selected}
+              nameOf={ws.nameOf}
+              onNodeClick={(rid, node) => setSelected({ repoId: rid, node })}
+            />
           ) : (
-            data && <p className="p-6 text-sm text-neutral-600">No graph nodes to show.</p>
+            <>
+              {isLoading && <p className="p-6 text-sm text-neutral-500">Building graph…</p>}
+              {error && <p className="p-6 text-sm text-red-400">Couldn&apos;t load the graph.</p>}
+              {data && data.nodes.length > 0 ? (
+                <GraphCanvas slice={data} onNodeClick={(node) => setSelected({ repoId, node })} />
+              ) : (
+                data && <p className="p-6 text-sm text-neutral-600">No graph nodes to show.</p>
+              )}
+            </>
           )}
         </div>
         {selected && (
-          <NodeInspector repoId={repoId} node={selected} onClose={() => setSelected(null)} />
+          <NodeInspector repoId={selected.repoId} node={selected.node} onClose={() => setSelected(null)} />
         )}
       </div>
 

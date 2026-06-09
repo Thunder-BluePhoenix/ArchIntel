@@ -26,13 +26,24 @@ export function GraphCanvas({
       if (cancelled || !ref.current) return;
 
       const byId = new Map(slice.nodes.map((n) => [n.id, n]));
+      // compound parent box per repo (multi-repo canvas) so disconnected repos don't overlap
+      const groups = Array.from(
+        new Set(slice.nodes.map((n) => n.group).filter(Boolean)),
+      ) as string[];
+      const compound = groups.length > 0; // multi-repo view
+      const parentNodes = groups.map((g) => ({
+        data: { id: `grp:${g}`, label: slice.nodes.find((n) => n.group === g)?.groupLabel ?? g },
+        classes: "repogroup",
+      }));
       const elements = [
+        ...parentNodes,
         ...slice.nodes.map((n) => ({
           data: {
             id: n.id,
             label: n.name.length > 24 ? n.name.slice(0, 22) + "…" : n.name,
-            size: 16 + Math.round((n.centrality ?? 0) * 34),
+            size: (compound ? 26 : 16) + Math.round((n.centrality ?? 0) * (compound ? 40 : 34)),
             color: n.type === "module" ? "#6366f1" : n.has_test ? "#22c55e" : "#a3a3a3",
+            ...(n.group ? { parent: `grp:${n.group}` } : {}),
           },
         })),
         ...slice.edges
@@ -51,11 +62,11 @@ export function GraphCanvas({
             width: "data(size)",
             height: "data(size)",
             label: "data(label)",
-            "font-size": 8,
+            "font-size": compound ? 11 : 8,
             color: "#e5e5e5",
             "text-valign": "bottom",
             "text-margin-y": 2,
-            "min-zoomed-font-size": 6,
+            "min-zoomed-font-size": compound ? 4 : 6,
           },
         },
         {
@@ -71,11 +82,39 @@ export function GraphCanvas({
         },
         { selector: "edge.uncertain", style: { "line-style": "dashed", "line-color": "#525252" } },
         { selector: "node:selected", style: { "border-width": 2, "border-color": "#fff" } },
+        {
+          selector: ".repogroup",
+          style: {
+            "background-color": "#6366f1",
+            "background-opacity": 0.06,
+            "border-width": 1,
+            "border-color": "#4f46e5",
+            shape: "round-rectangle",
+            padding: 26,
+            label: "data(label)",
+            "text-valign": "top",
+            "text-halign": "center",
+            "font-size": 12,
+            "font-weight": "bold",
+            color: "#a5b4fc",
+            "text-margin-y": -4,
+          },
+        },
       ];
       const layout =
-        slice.level === "module"
-          ? { name: "cose", animate: false, idealEdgeLength: () => 80, nodeRepulsion: () => 8000 }
-          : { name: "concentric", animate: false, levelWidth: () => 4 };
+        compound || slice.level === "module"
+          ? {
+              name: "cose",
+              animate: false,
+              fit: true,
+              padding: compound ? 40 : 20,
+              idealEdgeLength: () => (compound ? 55 : 80),
+              nodeRepulsion: () => (compound ? 6000 : 8000),
+              componentSpacing: compound ? 90 : 60,
+              nestingFactor: 1.1,
+              gravity: compound ? 0.6 : 0.25,
+            }
+          : { name: "concentric", animate: false, fit: true, levelWidth: () => 4 };
 
       cy = cytoscape({
         container: ref.current,

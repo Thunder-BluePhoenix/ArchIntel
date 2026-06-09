@@ -89,10 +89,14 @@ export interface ChatTurn {
   error?: string;
 }
 
-/** Streaming chat state machine for a single repo. */
-/** Chat against a single repo, or across a group when `repoGroupId` is set (docs/13). */
-export function useChat(repoId: string, repoGroupId?: string | null) {
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
+/** Chat against a single repo, or across a group when `repoGroupId` is set (docs/13).
+ *  `initialTurns` seeds the conversation (used to restore from history). */
+export function useChat(
+  repoId: string,
+  repoGroupId?: string | null,
+  initialTurns: ChatTurn[] = [],
+) {
+  const [turns, setTurns] = useState<ChatTurn[]>(initialTurns);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
