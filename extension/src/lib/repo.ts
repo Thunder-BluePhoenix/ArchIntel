@@ -26,10 +26,12 @@ export function detectRepo(rawUrl: string): RepoRef | null {
   // ref from /tree/<branch>/... or /blob/<branch>/... ; PR from /pull/<n>
   let ref: string | null = null;
   let isPr = false;
+  let prUrl: string | null = null;
   if ((kind === "tree" || kind === "blob") && rest.length > 0) {
     ref = rest[0];
-  } else if (kind === "pull") {
+  } else if (kind === "pull" && rest.length > 0) {
     isPr = true;
+    prUrl = `https://github.com/${owner}/${name}/pull/${rest[0]}`;
   }
   const cleanName = name.replace(/\.git$/, "");
   return {
@@ -37,6 +39,7 @@ export function detectRepo(rawUrl: string): RepoRef | null {
     name: cleanName,
     ref,
     isPr,
+    prUrl,
     url: `https://github.com/${owner}/${cleanName}`,
   };
 }

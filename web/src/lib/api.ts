@@ -6,6 +6,7 @@ import type {
   ChatResponse,
   ChunkView,
   GapsResponse,
+  GraphQueryResult,
   GraphSlice,
   HealthReport,
   IndexRequest,
@@ -72,6 +73,13 @@ export const api = {
 
   repoCost(repoId: string): Promise<RepoCostReport> {
     return request<RepoCostReport>(`/cost/repo/${encodeURIComponent(repoId)}`);
+  },
+
+  graphQuery(repoId: string, question: string, confirm = false): Promise<GraphQueryResult> {
+    return request<GraphQueryResult>("/graph-query", {
+      method: "POST",
+      body: JSON.stringify({ repo_id: repoId, question, confirm }),
+    });
   },
 
   repoGraph(

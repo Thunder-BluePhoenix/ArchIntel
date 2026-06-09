@@ -1,7 +1,7 @@
 // Typed client over the FastAPI backend (called directly; extensions can't proxy).
 
 import { apiBase } from "@/lib/config";
-import type { ChatResponse, IndexResponse, RepoStatus } from "@/lib/types";
+import type { ChatResponse, DiffChatResponse, IndexResponse, RepoStatus } from "@/lib/types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const base = await apiBase();
@@ -36,6 +36,12 @@ export const api = {
     return req<ChatResponse>("/chat", {
       method: "POST",
       body: JSON.stringify({ repo_id: repoId, message, stream: false }),
+    });
+  },
+  diffChat(repoId: string, message: string, prUrl: string): Promise<DiffChatResponse> {
+    return req<DiffChatResponse>("/diff-chat", {
+      method: "POST",
+      body: JSON.stringify({ repo_id: repoId, message, pr_url: prUrl }),
     });
   },
   async healthz(): Promise<boolean> {

@@ -7,7 +7,7 @@ import { NodeInspector } from "@/components/graph/NodeInspector";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 import { api } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
-import type { GraphNode } from "@/lib/types";
+import type { GraphNode, GraphQueryResult } from "@/lib/types";
 
 export default function GraphPage({ params }: { params: Promise<{ repoId: string }> }) {
   const { repoId } = use(params);
@@ -16,12 +16,30 @@ export default function GraphPage({ params }: { params: Promise<{ repoId: string
   const [appliedFocus, setAppliedFocus] = useState("");
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [explain, setExplain] = useState<{ loading: boolean; text: string } | null>(null);
+  const [nl, setNl] = useState<GraphQueryResult | null>(null);
 
-  const { data, isLoading, error } = useGraph(repoId, {
+  const { data: baseData, isLoading, error } = useGraph(repoId, {
     level,
     focus: appliedFocus || undefined,
     depth: 2,
   });
+  // a natural-language query result overrides the manual view until cleared
+  const data = nl?.slice ?? baseData;
+
+  const [nlText, setNlText] = useState("");
+  const [nlBusy, setNlBusy] = useState(false);
+
+  async function runNlQuery(question: string, confirm = false) {
+    if (!question.trim()) return;
+    setNlBusy(true);
+    try {
+      setNl(await api.graphQuery(repoId, question.trim(), confirm));
+    } catch {
+      setNl(null);
+    } finally {
+      setNlBusy(false);
+    }
+  }
 
   async function explainSubgraph() {
     if (!data) return;
@@ -45,6 +63,40 @@ export default function GraphPage({ params }: { params: Promise<{ repoId: string
   return (
     <main className="flex h-screen flex-col">
       <WorkspaceNav repoId={repoId} />
+
+      {/* Natural-language graph query (docs/19) */}
+      <div className="border-b border-neutral-800 px-6 py-2">
+        <form
+          onSubmit={(e) => { e.preventDefault(); runNlQuery(nlText); }}
+          className="flex items-center gap-2"
+        >
+          <span className="text-xs text-neutral-500">Ask the graph</span>
+          <input
+            value={nlText}
+            onChange={(e) => setNlText(e.target.value)}
+            placeholder='e.g. "what depends on dispatch_request?" · "most central modules"'
+            className="flex-1 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm outline-none"
+          />
+          <button
+            disabled={nlBusy || !nlText.trim()}
+            className="rounded-md bg-indigo-500 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+          >
+            {nlBusy ? "Asking…" : "Ask"}
+          </button>
+          {nl && (
+            <button
+              type="button"
+              onClick={() => { setNl(null); setNlText(""); }}
+              className="rounded-md border border-neutral-700 px-2 py-1.5 text-xs text-neutral-400"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+        {nl && <Interpretation result={nl} onRunAnyway={() => runNlQuery(nlText, true)}
+                              onPickAlt={(alt) => runNlQuery(`subgraph around ${alt}`, true)} />}
+      </div>
+
       <div className="flex items-center gap-3 border-b border-neutral-800 px-6 py-2 text-sm">
         <Toggle value={level} onChange={(v) => { setLevel(v); setAppliedFocus(""); }} />
         <form
@@ -105,6 +157,46 @@ export default function GraphPage({ params }: { params: Promise<{ repoId: string
         </div>
       )}
     </main>
+  );
+}
+
+function Interpretation({
+  result, onRunAnyway, onPickAlt,
+}: {
+  result: GraphQueryResult;
+  onRunAnyway: () => void;
+  onPickAlt: (alt: string) => void;
+}) {
+  const i = result.interpretation;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-medium text-indigo-300">
+        {i.intent}
+      </span>
+      {i.focus && <span className="font-mono text-neutral-300">focus: {i.focus}</span>}
+      <span className="text-neutral-500">
+        {i.direction} · depth {i.depth} · {i.level} · {(i.confidence * 100).toFixed(0)}% confident
+      </span>
+      {i.needs_confirmation && !result.slice && (
+        <span className="flex items-center gap-2 text-amber-300">
+          · couldn&apos;t pin a focus —
+          <button onClick={onRunAnyway} className="rounded border border-amber-500/40 px-2 py-0.5">
+            run anyway
+          </button>
+        </span>
+      )}
+      {i.alternatives.length > 0 && (
+        <span className="flex items-center gap-1 text-neutral-500">
+          · did you mean:
+          {i.alternatives.map((a) => (
+            <button key={a} onClick={() => onPickAlt(a)}
+                    className="rounded border border-neutral-700 px-1.5 py-0.5 font-mono text-neutral-300">
+              {a.split(".").pop()}
+            </button>
+          ))}
+        </span>
+      )}
+    </div>
   );
 }
 

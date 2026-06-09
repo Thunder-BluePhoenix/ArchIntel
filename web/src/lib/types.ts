@@ -204,6 +204,23 @@ export interface GraphSlice {
   stats: Record<string, number>;
 }
 
+// ── NL graph queries (docs/19) ──
+export interface GraphQueryInterpretation {
+  intent: "DEPENDENCY" | "CALLEES" | "CENTRALITY" | "SUBGRAPH" | "FULL";
+  focus: string | null;
+  direction: "in" | "out" | "both";
+  depth: number;
+  level: "symbol" | "module";
+  confidence: number;
+  alternatives: string[];
+  needs_confirmation: boolean;
+}
+
+export interface GraphQueryResult {
+  interpretation: GraphQueryInterpretation;
+  slice: GraphSlice | null;
+}
+
 // ── Cost (docs/20) ──
 export interface CostBucket {
   key: string;

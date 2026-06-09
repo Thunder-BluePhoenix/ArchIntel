@@ -55,5 +55,49 @@ export interface RepoRef {
   name: string;
   ref?: string | null;
   isPr: boolean;
+  prUrl?: string | null;
   url: string;
+}
+
+// ── Diff-aware chat (docs/16) ──
+export type ChangeStatus = "added" | "changed" | "deleted" | "unchanged";
+
+export interface DiffStats {
+  files_changed: number;
+  additions: number;
+  deletions: number;
+}
+
+export interface BlastRadius {
+  direct_callers: string[];
+  indirect_callers: string[];
+  untested_callers: string[];
+  summary: string;
+}
+
+export interface Gap {
+  gap_id: string;
+  type: string;
+  family: string;
+  severity: string;
+  title: string;
+}
+
+export interface GapDelta {
+  introduced: Gap[];
+  resolved: Gap[];
+}
+
+export interface DiffCitation extends Citation {
+  change_status: ChangeStatus;
+}
+
+export interface DiffChatResponse {
+  repo_id: string;
+  answer: string;
+  citations: DiffCitation[];
+  diff_stats: DiffStats;
+  blast_radius: BlastRadius;
+  gap_delta: GapDelta;
+  estimated_cost_usd: number;
 }

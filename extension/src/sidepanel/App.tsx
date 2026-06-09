@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Citation } from "@/lib/types";
+import { PrReview } from "./PrReview";
 import { useChat } from "./useChat";
 import { repoKey, useSession } from "./useSession";
 
@@ -9,15 +10,45 @@ export function App() {
   const key = session.repo ? repoKey(session.repo) : null;
   const chat = useChat(session.repoId, key, session.reachable);
   const canChat = session.state === "ready" && session.reachable;
+  const onPr = !!session.repo?.isPr && !!session.repo?.prUrl;
+  const [tab, setTab] = useState<"chat" | "pr">("chat");
+  const active = onPr ? tab : "chat";  // PR Review only offered on a PR page
 
   return (
     <div className="flex h-screen flex-col text-sm">
       <Header session={session} />
-      <Banner session={session} />
-      <div className="flex-1 overflow-y-auto p-3">
-        <Messages turns={chat.turns} empty={session} />
-      </div>
-      <Composer disabled={!canChat || chat.busy} busy={chat.busy} onSend={chat.send} onStop={chat.stop} />
+      {onPr && (
+        <div className="flex border-b border-neutral-800 text-xs">
+          {(["chat", "pr"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={
+                "flex-1 py-2 " +
+                (active === t ? "bg-neutral-800 text-neutral-100" : "text-neutral-400")
+              }
+            >
+              {t === "chat" ? "Chat" : "PR Review"}
+            </button>
+          ))}
+        </div>
+      )}
+      {active === "pr" && session.repoId && session.repo?.prUrl ? (
+        <PrReview repoId={session.repoId} prUrl={session.repo.prUrl} />
+      ) : (
+        <>
+          <Banner session={session} />
+          <div className="flex-1 overflow-y-auto p-3">
+            <Messages turns={chat.turns} empty={session} />
+          </div>
+          <Composer
+            disabled={!canChat || chat.busy}
+            busy={chat.busy}
+            onSend={chat.send}
+            onStop={chat.stop}
+          />
+        </>
+      )}
     </div>
   );
 }
