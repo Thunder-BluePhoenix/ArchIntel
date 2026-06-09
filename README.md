@@ -1,100 +1,202 @@
-# ArchIntel
+<div align="center">
 
-**Chat with any GitHub repository — with AST-aware code chunking, call-graph traversal, negative retrieval (gap detection), and architecture visualization.**
+# 🧠 ArchIntel
 
-ArchIntel ingests a GitHub repository, parses it into a structurally-aware knowledge base (not just text chunks), and lets you ask questions about it through a web app, a Chrome extension, or a CLI. Unlike pure-RAG code chatbots, ArchIntel understands *how the code connects* (call graphs), *what the code is missing* (negative retrieval / gap detection), and *how the system is shaped* (architecture diagrams).
+### Chat with any GitHub repository — and find what's *missing*.
 
-It is designed from day one to be embeddable as a **codebase memory module** inside [SynapseOS](#synapseos-integration).
+**AST-aware code chunking · call-graph traversal · negative retrieval (gap detection) · architecture visualization · repo health · multi-provider fallback.**
+
+`Python 3.11` · `FastAPI` · `ChromaDB` · `Next.js 14` · `Chrome MV3` · `Typer CLI` · `Claude · Groq · Gemini · Ollama`
+
+**Status: ✅ all 13 phases (0–10) implemented · 183 backend + 7 CLI tests green · mypy/ruff/import-linter clean · gap-eval F1 = 1.0**
+
+[Quickstart](#-quickstart) · [Why it's different](#-why-its-different) · [Features](#-features) · [Architecture](#-architecture) · [Docs](#-documentation) · [Learning Guide](learning.md)
+
+</div>
 
 ---
 
-## Documentation
+## 💡 What is this?
 
-This repository currently contains **documentation only** — no implementation code yet. Read the docs in order:
+ArchIntel ingests a repository, parses it into a **structurally-aware** knowledge base — not just text chunks, but whole functions/classes, a call graph, and a map of what's missing — and lets you ask questions about it through a **web app**, a **Chrome extension**, a **CLI**, or as an embeddable **memory module**.
 
-| # | Document | What it covers |
-|---|----------|----------------|
-| 1 | [Project Overview](docs/01-project-overview.md) | What ArchIntel is, the problem, differentiation vs Greptile/Cursor, SynapseOS angle |
-| 2 | [Architecture](docs/02-architecture.md) | Components, data flow, negative retrieval, call-graph traversal, LLM abstraction, ChromaDB schema |
-| 3 | [Folder Structure](docs/03-folder-structure.md) | Monorepo layout: backend, web, extension, cli, shared |
-| 4 | [Data Models](docs/04-data-models.md) | Pydantic models, ChromaDB metadata, the canonical Chunk schema |
-| 5 | [API Design](docs/05-api-design.md) | All FastAPI endpoints with request/response shapes |
-| 6 | [Pipeline Design](docs/06-pipeline-design.md) | Ingestion pipeline, AST chunking, embeddings, gap scoring, call-graph construction |
-| 7 | [Phase Plan](docs/07-phase-plan.md) | Phases 0–8 from skeleton to SynapseOS module |
-| 8 | [Tech Stack](docs/08-tech-stack.md) | Every dependency, version, and the reason for it |
-| 9 | [Negative Retrieval Deep Dive](docs/09-negative-retrieval-deep-dive.md) | Intent classification, gap-injection budget, embedding-hole spec, query-time flow, freshness, call-graph interaction, RAG comparison |
-| 10 | [Phase Tracker](docs/10-phase-tracker.md) | Living execution tracker: per-phase task checklists, exit criteria, decision/risk logs |
+Unlike pure-RAG code chatbots, ArchIntel understands:
+- **how the code connects** — call graphs, blast radius, dependency maps
+- **what the code is missing** — untested code, stale docs, drift, dead code _(negative retrieval)_
+- **how the system is shaped** — interactive architecture diagrams + natural-language graph queries
 
-### Extended specifications (docs 11–22)
+It's designed from day one to be embeddable as a **codebase memory module** inside a personal-OS host (the "SynapseOS" integration).
 
-These deepen or extend specific subsystems; read after the core suite (1–10).
+---
 
-| # | Document | What it covers | Phase |
-|---|----------|----------------|-------|
-| 11 | [Evaluation Framework](docs/11-eval-framework.md) | Golden datasets, retrieval metrics, LLM-as-judge answer eval, gap-detector eval, regression baselines, schedule | 1/3 |
-| 12 | [Re-index Strategy](docs/12-reindex-strategy.md) | Rename/move detection, diff algorithm, partial call-graph & gap invalidation, triggers, status | — |
-| 13 | [Multi-Repo Support](docs/13-multi-repo.md) | RepoGroups, fan-out retrieval, cross-repo call graph, group API; non-breaking overlay | 10 |
-| 14 | [Security Model](docs/14-security.md) | Threat model, token encryption, multi-user isolation, prompt-injection defense, cost protection, deployment modes | — |
-| 15 | [Extension Offline/Degraded Mode](docs/15-chrome-extension-offline.md) | Failure modes, IndexedDB cache, degraded behaviors, sync, staleness UX | 5 |
-| 16 | [Diff-Aware Chat (PR Review)](docs/16-diff-aware-chat.md) | Diff ingestion, ephemeral overlay, blast radius, gap delta, `/diff-chat`, PR tab | 9 |
-| 17 | [Repo Health Score](docs/17-repo-health-score.md) | 0–100 score + sub-scores, history/trend, SVG badge, health API & UI | 3.5 |
-| 18 | [Webhook-Triggered Re-index](docs/18-webhook-reindex.md) | GitHub webhook setup, signature validation, push diff re-index, coalescing, notifications | 9 |
-| 19 | [NL Graph Queries](docs/19-nl-graph-queries.md) | NL→graph translation, graph intent classifier, `/graph-query`, confirmation UX | 10 |
-| 20 | [Cost Tracking](docs/20-cost-tracking.md) | Per-provider pricing, cost_events, `/cost` API, caps, optimization, model tiering | 2.5/3 |
-| 21 | [Chunking Quality Metrics](docs/21-chunking-quality-metrics.md) | Chunk/resolver metrics, thresholds & warnings, tuning, link into eval | 1/3 |
-| 22 | [SynapseOS Memory Module](docs/22-synapseos-memory-module.md) | `CodebaseMemoryProvider` contract, StructuredRecall, check-before-write, episodic memory, provider handoff, local-first | 8 |
+## 🎯 Why it's different
 
-### Developer & user guides (docs 23–29)
+> You can run a vector search for code that *exists*. You **cannot** embedding-search for the **absence** of a thing — a function with no test, a docstring that no longer matches its code, a test that references a deleted symbol. That gap is ArchIntel's moat.
 
-Operational, contributor-facing, and end-user guides.
+| Most "chat with code" tools | ArchIntel |
+|---|---|
+| Fixed-window text chunks | **AST chunks** — whole functions/classes, with signatures, decorators, call sites |
+| Vector similarity only | Vector **+ call-graph expansion** — answers pull in callers/callees of matches |
+| Answer what *exists* | Also detects what's **missing** (coverage/consistency/staleness gaps) |
+| One LLM provider | **Fallback chain** — Claude → Gemini → Ollama, fails over transparently |
+| A paragraph you re-read | Grounded answers with **`file:line` citations** + structured recall for agents |
 
-| # | Document | What it covers |
-|---|----------|----------------|
-| 23 | [Getting Started](docs/23-getting-started.md) | Prerequisites, 10-min setup, first index, per-interface dev loops, test suite, common issues, make targets, env-var reference |
-| 24 | [Contributing & Extension Guide](docs/24-contributing.md) | Adding chunkers/gap detectors/providers/endpoints, code standards, layering rule, commit/PR conventions, tracker upkeep |
-| 25 | [Prompt Library](docs/25-prompt-library.md) | Full text + rationale + failure modes of every prompt (system, chat, gap-explain, graph-narrate, intent, check-before-write); versioning & changelog |
-| 26 | [Failure Modes & Recovery](docs/26-failure-modes.md) | Ingestion/query/storage/extension failures, defensive patterns, degraded modes, monitoring, recovery runbooks |
-| 27 | [Performance Targets](docs/27-performance.md) | Indexing throughput + query latency targets, bottlenecks, benchmark scripts, regression policy, scale-out path |
-| 28 | [**Operations Manual**](docs/28-operations-manual.md) | **How to run it:** start the backend + frontend, how `.env` + the Next proxy wire them, choosing providers, ports, data locations, troubleshooting (reflects what's built today) |
-| 29 | [**User Guide**](docs/29-user-guide.md) | **How to use it:** index a repo, chat with citations, read the gaps dashboard, gap families/severity, tips & FAQ |
+---
 
-> Tooling: [`scripts/tracker.py`](scripts/tracker.py) auto-refreshes the live-metrics block of the [Phase Tracker](docs/10-phase-tracker.md) from real project state (`make tracker`).
-
-## Quick Start
-
-New here? Go straight to **[docs/23 — Getting Started](docs/23-getting-started.md)**. The 10-minute path:
+## ⚡ Quickstart
 
 ```bash
-git clone https://github.com/<your-org>/ArchIntel.git && cd ArchIntel
-cp .env.example .env                 # set ANTHROPIC_API_KEY (the only Phase 0 requirement)
-make setup                           # uv sync + pnpm install
-docker compose up -d                 # backend (8000) + ChromaDB (8001)
-curl -s localhost:8000/api/v1/healthz   # expect {"status":"ok",...}
-uv pip install -e cli/               # then:
-archintel index https://github.com/pallets/flask
-archintel chat flask "How does request routing work?"
+git clone <repo-url> ArchIntel && cd ArchIntel
+make setup                              # venv + backend install + .env
+# add LLM_PROVIDER=groq + GROQ_API_KEY=gsk_... to .env   (Groq is free & fast)
+make backend                            # FastAPI  → http://localhost:8000
+cd web && npm install && npm run dev    # Next.js  → http://localhost:3000
 ```
 
-Full prerequisites, per-interface dev loops, and troubleshooting are in [docs/23](docs/23-getting-started.md).
+Or stay in the terminal:
 
-## Interfaces
+```bash
+make cli
+archintel index https://github.com/pallets/flask
+archintel chat flask "How does request routing work?"
+archintel gaps flask --severity high
+```
 
-- **Web app** — Next.js frontend + FastAPI backend. Primary experience. ✅ built (Phase 2–4)
-- **Chrome extension** — MV3 side-panel chat about the repo you're viewing on github.com, with an offline cache. ✅ built (Phase 5)
-- **CLI** — `archintel index <url>` / `archintel chat <repo>` for terminal-native workflows; dual-mode (HTTP **or** in-process, no server). ✅ built (Phase 6)
+**Fully offline?** `LLM_PROVIDER=ollama` + the local embedder = zero external calls. Full setup in the **[Operations Manual](docs/28-operations-manual.md)**.
 
-## Core stack
+---
 
-- **Vector DB:** ChromaDB
-- **LLM:** Multi-provider behind one interface — Claude, Groq, Gemini, Ollama — with a configurable fallback chain (e.g. `claude,gemini,ollama`) that fails over transparently. ✅ built (Phase 7)
-- **Parsing:** Python `ast` for Python; `tree-sitter` for JS/TS (and future languages).
+## ✨ Features
 
-## Contributing
+🧩 **AST chunking** — Python (`ast`) + JS/TS (`tree-sitter`); whole-symbol chunks, statement-boundary split for oversized functions.
 
-ArchIntel is built around three protocol-based extension points — **language chunkers**, **gap detectors**, and **LLM/embedding providers** — that you can add without touching the engine, plus the **layering rule** that keeps `core/` framework-free. Step-by-step guides, code standards, and PR conventions are in **[docs/24 — Contributing & Extension Guide](docs/24-contributing.md)**.
+🕸️ **Call graph** — symbols → resolver → builder → store; traversal expands retrieval; centrality + test coverage per node.
 
-## Status
+🕳️ **Gap detection (negative retrieval)** — three families, ten detectors: coverage (untested/undocumented/orphan/no-error-handling), consistency (docstring/doc/test/contract drift), staleness (doc/neighborhood/test). Scored, severity-bucketed, eval'd at **P/R/F1 = 1.0** on a seeded fixture.
 
-✅ **All 13 phases (0–10) implemented.** Backend + web app + Chrome extension + CLI + SynapseOS memory module, covering: AST chunking, call graph, negative-retrieval gap detection, architecture graph, repo health, cost tracking, a multi-provider fallback chain (Claude/Groq/Gemini/Ollama), diff-aware PR review, webhook re-index, multi-repo groups, and NL graph queries. **183 backend tests + 7 CLI tests pass; web + extension build green; mypy/ruff/import-linter/type-drift all green; gap-detector eval P/R/F1 = 1.0.** See the [Operations Manual](docs/28-operations-manual.md) and [User Guide](docs/29-user-guide.md); per-phase status is in the [Phase Tracker](docs/10-phase-tracker.md). Docs span **29 files** (01–29) plus tracker tooling (`scripts/tracker.py`). Remaining polish: the extension "PR Review" tab and a web NL-search bar (their backends are complete).
+💬 **Grounded chat** — streaming, citation cards (`file:line`, `via=vector|graph|gap`), gap-aware injection + caller halo.
 
-**Working today:** FastAPI backend (`/index-repo`, `/repo-status`, streaming `/chat`, `/chunks`, `/repo-gaps`, `/repo-health` + SVG badge, `/repo-graph`, `/cost/*`); Next.js web app with four workspace tabs — **Chat** (streaming, shiki citation cards), **Health** (0–100 score + sub-scores + sparkline + draggers + cost), **Graph** (interactive Cytoscape call/dependency graph with external deps, node inspector w/ gaps-on-node, "explain this graph"), **Gaps** (filterable dashboard). AST chunking (Python + JS/TS, statement-boundary oversize split), semantic + lexical embeddings, call-graph traversal + graph-expanded retrieval, negative-retrieval gap detection (all families) with chat injection + caller-halo, repo health scoring, and per-call cost tracking with optional caps. LLM via Groq or Claude. **Next:** Phase 5 (Chrome extension) → Phase 6 (CLI) → Phase 7 (Gemini/Ollama).
+🩺 **Repo health** — 0–100 score from 4 sub-scores, time-series sparkline, draggers, embeddable SVG badge.
+
+🗺️ **Architecture graph** — interactive Cytoscape map (module + symbol level, external deps), node inspector, **natural-language "ask the graph"** queries.
+
+🔍 **Diff-aware PR review** — overlay a PR diff, compute **blast radius** + **gap delta** (introduced vs resolved), change-tagged citations. Surfaced in the Chrome extension's **PR Review** tab.
+
+🪝 **Webhook re-index** — HMAC-verified GitHub pushes auto-re-index, with coalescing.
+
+🔗 **Multi-repo groups** — fan-out retrieval across services with provenance-tagged citations + inferred cross-repo edges.
+
+💸 **Cost tracking** — per-call metering, pricing table, per-repo/provider/operation breakdowns, optional caps.
+
+🔌 **Multi-provider** — Claude · Groq · Gemini · Ollama behind one protocol + a configurable fallback chain.
+
+🧠 **SynapseOS memory module** — a thin `MemoryModule` adapter exposing `recall()` (structured chunks+graph+gaps, not prose), `check_before_write()`, and episodic memory — fully local-first.
+
+---
+
+## 🏗️ Architecture
+
+```
+                 ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
+   interfaces →  │   Web (Next) │  │ Extension MV3│  │  CLI (Typer) │  │  SynapseOS   │
+                 └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘
+                        └───────── all depend on ───────────┴─────────────────┘
+                                              │
+                                     ┌────────▼─────────┐
+                                     │  ArchIntelEngine  │   ← the one façade
+                                     └────────┬─────────┘
+              ┌───────────────┬───────────────┼───────────────┬───────────────┐
+              ▼               ▼               ▼               ▼               ▼
+        ingestion        retrieval        reasoning         graph           gaps        ← core/ (framework-free)
+        (chunk/embed)    (vector+graph)   (chat/diff)      (build/slice)    (detect/score)
+              └───────────────┴──────── providers (claude/groq/gemini/ollama + fallback) ┘
+                                              │
+                              ┌───────────────┼───────────────┐
+                              ▼               ▼               ▼
+                          ChromaDB         SQLite          repo clones
+                         (vectors)   (graph/gaps/health/    (on disk)
+                                      cost/groups/episodes)
+```
+
+**The layering rule:** `core/` imports **no web framework** — every client (web, extension, CLI, SynapseOS) depends on `core`, never the reverse. It's enforced in CI by `import-linter`. This is why the CLI's in-process mode and the SynapseOS adapter are thin wrappers, not re-implementations — a fix in the engine fixes all four interfaces at once.
+
+---
+
+## 📁 Project structure
+
+```
+ArchIntel/
+├── backend/archintel/
+│   ├── core/              # the engine — framework-free (the layering rule)
+│   │   ├── ingestion/     # clone → discover → chunk → embed pipeline
+│   │   ├── chunking/      # python (ast) + tree-sitter + doc + naive chunkers
+│   │   ├── graph/         # symbols → resolver → builder → store; slice; nlquery
+│   │   ├── gaps/          # coverage / consistency / staleness detectors + scorer
+│   │   ├── retrieval/     # vector + graph-expanded context assembly
+│   │   ├── reasoning/     # chat orchestrator, intent, gap injection
+│   │   ├── diff/          # diff-aware chat (parser/overlay/blast/gap-delta)
+│   │   ├── multirepo/     # fan-out retrieval + cross-repo edges
+│   │   ├── synapseos/     # MemoryModule adapter
+│   │   ├── providers/     # claude/groq/gemini/ollama + fallback chain
+│   │   ├── store/         # chroma + sqlite stores
+│   │   ├── models/        # Pydantic models (the single data layer)
+│   │   └── engine.py      # ArchIntelEngine — the façade
+│   ├── api/               # FastAPI routes (thin; delegate to the engine)
+│   └── tests/             # 183 tests (unit + integration)
+├── web/                   # Next.js 14 app (Chat · Health · Graph · Gaps)
+├── extension/             # Chrome MV3 (side-panel chat + PR Review)
+├── cli/                   # Typer CLI (dual-mode: HTTP or in-process)
+├── shared/ts/             # TS types generated from the backend (drift-checked)
+├── docs/                  # 29 design docs + the living phase tracker
+├── learning.md            # 📚 file-by-file walkthrough (start here to learn the code)
+└── Makefile               # every dev command
+```
+
+---
+
+## 🧰 Tech stack (and why)
+
+| Layer | Choice | Why |
+|-------|--------|-----|
+| API | **FastAPI** | async, typed, auto OpenAPI |
+| Data | **Pydantic v2** | one model layer → API + Chroma metadata + generated TS types |
+| Vectors | **ChromaDB** (embedded) | one collection per repo, pinned to its embedder; no extra service |
+| State | **SQLite** (WAL) | graph/registry/gaps/health/cost/groups/episodes — one file, embedded |
+| Parsing | **`ast`** + **tree-sitter** | exact Python structure; pluggable grammars for JS/TS |
+| LLM | **protocol + fallback** | Claude/Groq/Gemini/Ollama; swap or chain without touching the engine |
+| Web | **Next.js 14** | App Router, RSC, same-origin dev proxy |
+| Extension | **Vite + @crxjs** | MV3 manifest + HMR |
+| CLI | **Typer + Rich** | ergonomic commands, pretty tables |
+
+Full rationale: **[docs/08 — Tech Stack](docs/08-tech-stack.md)**.
+
+---
+
+## 📚 Documentation
+
+| Start here | |
+|---|---|
+| 🚀 **[Operations Manual](docs/28-operations-manual.md)** | install, configure, run every interface |
+| 📖 **[User Guide](docs/29-user-guide.md)** | how to actually use it |
+| 📓 **[Learning Guide](learning.md)** | file-by-file walkthrough — *what is this, why this, why not that* (basic → advanced, interview-ready) |
+| 🗺️ **[Phase Tracker](docs/10-phase-tracker.md)** | living build status, per-phase checklists, decision log |
+
+**Design docs (01–27):** [Overview](docs/01-project-overview.md) · [Architecture](docs/02-architecture.md) · [Data Models](docs/04-data-models.md) · [Pipeline](docs/06-pipeline-design.md) · [**Negative Retrieval Deep Dive**](docs/09-negative-retrieval-deep-dive.md) · [Security](docs/14-security.md) · [Diff-Aware Chat](docs/16-diff-aware-chat.md) · [Health Score](docs/17-repo-health-score.md) · [Cost Tracking](docs/20-cost-tracking.md) · [SynapseOS Module](docs/22-synapseos-memory-module.md) — and more.
+
+---
+
+## 🤝 Contributing
+
+ArchIntel has three protocol-based extension points you can add to **without touching the engine** — **language chunkers**, **gap detectors**, and **LLM/embedding providers** — plus the layering rule that keeps `core/` framework-free. Guides, code standards, and PR conventions: **[docs/24 — Contributing](docs/24-contributing.md)**.
+
+```bash
+make test && make lint && make typecheck && make layercheck   # the gates that must stay green
+```
+
+---
+
+<div align="center">
+
+_Built phase-by-phase against a 29-document design spec. Read [learning.md](learning.md) to understand every decision._
+
+</div>

@@ -1,306 +1,268 @@
-# 28. Operations Manual — Running ArchIntel
+<div align="center">
 
-> **The practical "how do I run this" guide.** Where the backend starts, where the frontend
-> starts, how the environment wires them together, and how to choose providers. This
-> reflects what is **actually built and verified today** (Phases 0–3). For the conceptual
-> setup walkthrough see [Getting Started (doc 23)](23-getting-started.md); for end-user
-> usage see [User Guide (doc 29)](29-user-guide.md).
+# 🛠️ ArchIntel — Operations Manual
 
----
+**How to install, configure, and run every piece of ArchIntel.**
 
-## 28.1 The big picture — how the pieces connect
+_Backend · Web app · Chrome extension · CLI — plus how the `.env` and the dev proxy wire them together._
 
-```
-                 browser  http://localhost:3000
-                    │
-                    │  same-origin calls to /api/v1/*
-                    ▼
-        ┌───────────────────────────┐     Next.js rewrite proxy (next.config.mjs)
-        │   Next.js web (port 3000) │ ── /api/:path*  →  http://127.0.0.1:8000/api/:path*
-        └───────────────────────────┘
-                    │
-                    ▼
-        ┌───────────────────────────┐     reads .env at repo root (Pydantic Settings)
-        │   FastAPI backend (8000)  │
-        │   = ArchIntelEngine       │
-        └───────────────────────────┘
-            │            │            │
-            ▼            ▼            ▼
-     ChromaDB        SQLite        LLM provider
-     (vectors)    (registry +     (Groq | Claude)
-     ./.archintel  graph + gaps)   + embedder
-     /chroma       ./.archintel    (local hash |
-                   /archintel.db    sentence-transformers)
-```
-
-Three processes, two of which you start: **the backend** (FastAPI) and **the web app**
-(Next.js). ChromaDB runs *embedded inside the backend* by default (no separate process).
-The browser only ever talks to the web app's origin; the web app proxies `/api` to the
-backend, so there are no CORS issues in dev.
+</div>
 
 ---
 
-## 28.2 One-time setup
+## 0. TL;DR — running in 5 minutes
 
 ```bash
-cd /Users/bluephoenix/ml_projs/ArchIntel
+# 1. clone + enter
+git clone <repo-url> ArchIntel && cd ArchIntel
 
-# 1. Python backend deps (creates .venv, installs backend + dev extras)
-make setup            # = uv venv .venv && uv pip install -e "backend[dev]" && cp .env.example .env
+# 2. one-time setup (creates .venv, installs the backend, copies .env)
+make setup
 
-# 2. (optional) real semantic embeddings — pulls torch, ~heavy
-uv pip install -e "backend[semantic]"
+# 3. add ONE LLM key to .env  (Groq is free + fast for testing)
+#    LLM_PROVIDER=groq
+#    GROQ_API_KEY=gsk_...
 
-# 3. Web deps
-cd web && npm install && cd ..
+# 4. run the backend  (http://localhost:8000)
+make backend
+
+# 5. in a second terminal — run the web app  (http://localhost:3000)
+cd web && npm install && npm run dev
 ```
 
-`make setup` also copies `.env.example` → `.env` if you don't have one. **Edit `.env` and set
-a provider key** (next section).
+Open **http://localhost:3000**, paste a GitHub URL (or a local path), and start chatting. That's it.
+
+> No API key handy? Set `LLM_PROVIDER=ollama` and run a local model — ArchIntel works fully offline (see [§7](#7-offline--local-first)).
 
 ---
 
-## 28.3 Wiring the environment
+## 1. What runs where
 
-### 28.3.1 Backend env (`.env` at the repo root)
-
-The backend reads `.env` at the **repo root** via `config.py` (`Settings`). The keys that
-matter for running:
-
-| Key | What it does | Typical value |
-|---|---|---|
-| `LLM_PROVIDER` | which chat model backend | `groq` (testing) or `claude` |
-| `GROQ_API_KEY` | required when `LLM_PROVIDER=groq` | `gsk_…` |
-| `ANTHROPIC_API_KEY` | required when `LLM_PROVIDER=claude` | `sk-ant-…` |
-| `GROQ_MODEL` / `CLAUDE_MODEL` | model id | `llama-3.3-70b-versatile` / `claude-opus-4-8` |
-| `EMBEDDING_PROVIDER` | how chunks are vectorized | `local` (default) or `sentence-transformers` |
-| `EMBEDDING_MODEL` | embedder model id (pins the collection) | `hash-bow-512` / `all-MiniLM-L6-v2` |
-| `BACKEND_PORT` | backend port | `8000` |
-| `CHROMA_PERSIST_DIR` | embedded vector store path | `./.archintel/chroma` |
-| `SQLITE_PATH` | registry + graph + gap store | `./.archintel/archintel.db` |
-| `REPO_CACHE_DIR` | cloned repos cache | `./.archintel/repos` |
-| `GITHUB_TOKEN` | only for private repos | `ghp_…` |
-
-Minimal working `.env` for local testing with Groq:
-
-```dotenv
-LLM_PROVIDER=groq
-GROQ_API_KEY=gsk_your_key_here
-EMBEDDING_PROVIDER=local
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                          YOUR MACHINE                                 │
+│                                                                       │
+│   web/  (Next.js :3000) ──/api/* rewrite──▶ backend (FastAPI :8000)   │
+│   extension/ (Chrome MV3) ───direct fetch──────────▶                  │
+│   cli/  (archintel) ──HTTP or in-process──────────▶  ArchIntelEngine  │
+│                                                          │            │
+│                                                          ▼            │
+│                                        ./.archintel/  (all state)     │
+│                                          ├─ chroma/      (vectors)    │
+│                                          ├─ archintel.db (sqlite)     │
+│                                          └─ repos/       (clones)     │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-Full key reference: [doc 23 §23.8](23-getting-started.md#238-environment-variables-reference).
+| Component | Tech | Port | Talks to backend via |
+|-----------|------|------|----------------------|
+| **Backend** | FastAPI + `ArchIntelEngine` (framework-free `core/`) | `8000` | — (it *is* the backend) |
+| **Web** | Next.js 14 (App Router) | `3000` | same-origin `/api/*` → rewrite proxy → `127.0.0.1:8000` |
+| **Extension** | Chrome MV3 (Vite + @crxjs) | — | direct `fetch` to the backend origin (CORS allow-all in dev) |
+| **CLI** | Typer + Rich | — | `--api <url>` (HTTP) **or** default in-process (no server) |
 
-### 28.3.2 Web env (`web/.env.local`)
-
-The web app needs to know where the backend is — used both for the dev proxy and (in
-production) the build-time rewrite target.
-
-```bash
-cd web && cp .env.local.example .env.local
-```
-
-```dotenv
-# web/.env.local
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-> **Use `127.0.0.1`, not `localhost`.** Node resolves `localhost` to IPv6 `::1`, while the
-> backend listens on IPv4 — a mismatch causes `ECONNRESET` on the proxy. The default already
-> uses `127.0.0.1`.
->
-> **Next bakes rewrites at build time.** For `npm run dev` the value is read live. For a
-> production `npm run build` + `npm run start`, set `NEXT_PUBLIC_API_URL` **before** building.
-
-### 28.3.3 How a request flows
-
-1. Browser calls `fetch("/api/v1/chat", …)` (same origin as the web app, port 3000).
-2. `next.config.mjs` rewrites `/api/:path*` → `${NEXT_PUBLIC_API_URL}/api/:path*`.
-3. The backend (port 8000) handles it via `ArchIntelEngine`, hitting ChromaDB + SQLite + the
-   LLM provider.
-4. Streaming chat (`/chat?stream=true`) returns Server-Sent Events; the web SSE client
-   (`web/src/lib/sse.ts`) reads the `citations` → `token` → `done` frames.
+Everything is **local-first**: vectors in embedded ChromaDB, all other state in one SQLite file, repo clones on disk. Nothing leaves your machine except LLM/embedding API calls (and those are $0 when you use Ollama + the local embedder).
 
 ---
 
-## 28.4 Starting the backend
+## 2. Prerequisites
+
+| Tool | Version | Why |
+|------|---------|-----|
+| **Python** | 3.11+ | backend + engine (`requires-python>=3.11`) |
+| **[uv](https://github.com/astral-sh/uv)** | latest | fast venv + installs (`make setup` uses it) |
+| **Node.js** | 18+ (tested on 20/25) | web app + extension build |
+| **npm** | 9+ | web/extension package manager (we use npm, **not** pnpm) |
+| **git** | any | cloning repos to index; diff-aware chat |
+| **Ollama** _(optional)_ | latest | offline LLM (`ollama serve` + `ollama pull <model>`) |
+
+---
+
+## 3. Configuration — the `.env` file
+
+`make setup` copies `.env.example` → `.env`. Every key is documented inline there; the essentials:
+
+### 3.1 Pick a provider (the only hard requirement)
+
+```ini
+LLM_PROVIDER=groq            # claude | groq | gemini | ollama
+GROQ_API_KEY=gsk_...         # required when LLM_PROVIDER=groq
+# ANTHROPIC_API_KEY=sk-ant-... (for claude)   GEMINI_API_KEY=... (for gemini)
+```
+
+### 3.2 Fallback chain (resilience)
+
+```ini
+# Try each in order; advances on failure. Empty ⇒ just LLM_PROVIDER.
+LLM_FALLBACK_CHAIN=claude,gemini,ollama
+```
+
+### 3.3 Embeddings
+
+```ini
+EMBEDDING_PROVIDER=local     # local (hash, zero-dep, lexical)  |  sentence-transformers (semantic)
+EMBEDDING_MODEL=hash-bow-512 # for semantic: e.g. all-MiniLM-L6-v2 (needs the [semantic] extra)
+```
+
+> The default **local hash embedder** needs no extra install and runs offline — great for trying things out. For real semantic search, `uv pip install -e "backend[semantic]"` and set `EMBEDDING_PROVIDER=sentence-transformers`.
+
+### 3.4 Key knobs (full list in `.env.example`)
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `SQLITE_PATH` | `./.archintel/archintel.db` | registry + graph + gaps + health + cost + groups + episodes |
+| `CHROMA_PERSIST_DIR` | `./.archintel/chroma` | embedded vector store |
+| `REPO_CACHE_DIR` | `./.archintel/repos` | cloned repositories |
+| `BACKEND_PORT` | `8000` | FastAPI port |
+| `GITHUB_TOKEN` | _(empty)_ | clone private repos |
+| `GITHUB_WEBHOOK_SECRET` | _(empty)_ | required to accept signed webhook pushes ([§6](#6-webhooks)) |
+| `COST_CAPS_ENABLED` | `false` | enforce per-repo / per-user spend caps |
+| `SYNAPSEOS_MODE` | `false` | pin local providers, zero external calls ([§7](#7-offline--local-first)) |
+
+---
+
+## 4. Running each interface
+
+### 4.1 Backend (FastAPI)
 
 ```bash
 make backend
-# = .venv/bin/uvicorn archintel.main:app --reload --port 8000 --app-dir backend
+# ⇒ uvicorn archintel.main:app --reload --port 8000 --app-dir backend
 ```
 
-- Serves on `http://127.0.0.1:8000`, base path `/api/v1`.
-- `--reload` restarts on changes under `backend/archintel/**` (not on `.env` changes — restart
-  the process for those).
-- ChromaDB runs embedded; state lands under `./.archintel/`.
-
-**Verify it's up:**
+Verify it's alive:
 
 ```bash
-curl -s localhost:8000/api/v1/healthz | python3 -m json.tool
-# {"status":"ok","chroma":"reachable","registry":"reachable","providers":{"llm":"groq","embedder":"hash-bow-512"}}
+curl -s localhost:8000/api/v1/healthz
+# {"status":"ok","chroma":"reachable","registry":"reachable","llm_provider":"groq",...}
 ```
 
-`status: "ok"` ⇒ stores reachable. If `providers.llm` is set but a chat later fails, the key
-is wrong/missing.
+Interactive API docs (FastAPI auto-generated): **http://localhost:8000/docs**.
 
-### Docker alternative
-
-```bash
-make stack       # docker compose up -d  (backend on 8000, Chroma embedded)
-make down        # stop
-```
-
-(`docker-compose.yml` mounts `./.archintel` so state persists.)
-
----
-
-## 28.5 Starting the frontend
-
-**Dev (hot reload):**
-
-```bash
-cd web && npm run dev
-# Next.js dev server on http://localhost:3000, proxying /api → 127.0.0.1:8000
-```
-
-**Production-style (what was used for E2E verification):**
+### 4.2 Web app (Next.js)
 
 ```bash
 cd web
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run build
-npm run start          # http://localhost:3000
+npm install        # first time only
+npm run dev        # ⇒ http://localhost:3000
 ```
 
-Open **http://localhost:3000**, paste a GitHub URL, and go. (See the [User Guide](29-user-guide.md).)
+**How it reaches the backend:** `web/next.config.mjs` rewrites `/api/*` → `http://127.0.0.1:8000/api/*`, so the browser makes same-origin calls (no CORS in dev). For production, set `NEXT_PUBLIC_API_URL` **before** `npm run build` (Next bakes rewrites at build time).
 
----
+The web app has four workspace tabs per repo: **Chat**, **Health**, **Graph** (with a natural-language "Ask the graph" bar), and **Gaps**.
 
-## 28.6 Full start sequence (copy-paste)
+### 4.3 Chrome extension (MV3)
 
 ```bash
-# terminal 1 — backend
-cd /Users/bluephoenix/ml_projs/ArchIntel
-make backend
-
-# terminal 2 — web
-cd /Users/bluephoenix/ml_projs/ArchIntel/web
-npm run dev
-
-# terminal 3 — sanity
-curl -s localhost:8000/api/v1/healthz | python3 -m json.tool
-open http://localhost:3000
+make extension      # ⇒ builds extension/dist
 ```
 
-Without the web app you can still drive everything over HTTP:
+Then in Chrome: **`chrome://extensions` → enable Developer mode → Load unpacked → select `extension/dist`**. Browse to any `github.com/<owner>/<repo>`, click the ArchIntel icon, and open the side panel. On a **pull-request** page a **PR Review** tab appears (diff blast-radius + gap delta). The extension calls your backend directly — set its URL in the popup if it isn't `http://127.0.0.1:8000`.
+
+### 4.4 CLI
 
 ```bash
-# index a repo (local path works offline; GitHub URL needs network)
-curl -s -X POST localhost:8000/api/v1/index-repo \
-  -H 'content-type: application/json' \
-  -d '{"repo_url":"https://github.com/pallets/flask"}'
+make cli            # ⇒ uv pip install -e cli/   (installs the `archintel` command)
 
-# poll status until "ready"
-curl -s localhost:8000/api/v1/repo-status/<repo_id>
+archintel index https://github.com/pallets/flask     # in-process (no server needed)
+archintel chat flask "How does request routing work?"
+archintel gaps flask --severity high
+archintel graph flask --export dot | dot -Tsvg > graph.svg
 
-# chat (non-streaming)
-curl -s -X POST localhost:8000/api/v1/chat \
-  -H 'content-type: application/json' \
-  -d '{"repo_id":"<repo_id>","message":"How does routing work?","stream":false}'
-
-# gaps
-curl -s "localhost:8000/api/v1/repo-gaps/<repo_id>?family=coverage&limit=20"
+# Or talk to a running backend instead of in-process:
+archintel --api http://localhost:8000 chat flask "…"
 ```
 
+`--local` (default) runs the engine in-process — the cleanest consumer of `core`, and the same path SynapseOS uses. `--api <url>` uses HTTP.
+
 ---
 
-## 28.7 Choosing providers
+## 5. Indexing a repo (what happens)
 
-### LLM (chat answers)
+Whether from the web, CLI, or extension, indexing runs one pipeline:
 
-| `LLM_PROVIDER` | Needs | When to use |
-|---|---|---|
-| `groq` | `GROQ_API_KEY` | fast, cheap, great for dev/testing (open models) |
-| `claude` | `ANTHROPIC_API_KEY` | highest answer quality |
-
-Switch by editing `.env` and restarting the backend. `/healthz` shows the active provider.
-
-### Embeddings (retrieval quality)
-
-| `EMBEDDING_PROVIDER` | Needs | Quality |
-|---|---|---|
-| `local` (default) | nothing | lexical only — fine for the loop, weaker semantic recall |
-| `sentence-transformers` | `uv pip install -e "backend[semantic]"` + `EMBEDDING_MODEL=all-MiniLM-L6-v2` | **real semantic search** — recommended for good answers |
-
-> **Switching the embedder re-indexes from scratch.** The embedding model is part of a repo's
-> identity (`repo_id`), so changing `EMBEDDING_PROVIDER`/`EMBEDDING_MODEL` creates a new
-> collection — re-index the repo after switching. (This is by design: vectors from different
-> models can't be compared.)
-
-To run with semantic embeddings:
-
-```dotenv
-EMBEDDING_PROVIDER=sentence-transformers
-EMBEDDING_MODEL=all-MiniLM-L6-v2
+```
+clone ─▶ discover files ─▶ AST chunk ─▶ build call graph ─▶ embed ─▶ detect gaps + health ─▶ READY
 ```
 
----
-
-## 28.8 Where your data lives
-
-Everything local lives under `./.archintel/` (gitignored):
-
-| Path | Contents |
-|---|---|
-| `./.archintel/chroma/` | ChromaDB vector collections (one per repo) |
-| `./.archintel/archintel.db` | SQLite: repo registry + call graph (nodes/edges) + gaps |
-| `./.archintel/repos/` | cached shallow clones |
-
-To wipe all indexed state and start fresh: `rm -rf ./.archintel` (or `make clean` for caches).
-Migrations: `make migrate` (alembic) — the registry also self-heals its schema on startup.
+- **GitHub URL** → shallow-cloned into `REPO_CACHE_DIR` at a pinned commit.
+- **Local path** → used in place (no clone) — great for indexing the repo you're working on.
+- Re-indexing the same repo is **idempotent** (content-hash diff: only changed chunks are re-embedded).
+- Progress is observable: web shows a live progress bar; CLI blocks with a spinner; `GET /repo-status/{id}` returns state + percentage.
 
 ---
 
-## 28.9 Ports
+## 6. Webhooks (auto re-index on push)
 
-| Service | Port | Override |
-|---|---|---|
-| Backend (FastAPI) | 8000 | `BACKEND_PORT` in `.env` (also pass `--port` / set the proxy target) |
-| Web (Next.js) | 3000 | `next dev -p <port>` |
-| ChromaDB server (optional) | 8001 | `CHROMA_PORT`; only with `make stack` server profile |
-
-If you change the backend port, update `NEXT_PUBLIC_API_URL` in `web/.env.local` to match.
+1. Set `GITHUB_WEBHOOK_SECRET` in `.env` and restart the backend.
+2. In GitHub: **Settings → Webhooks → Add** → Payload URL `https://<your-host>/api/v1/webhooks/github`, content type `application/json`, secret = the same value, events = *push* (and *pull_request* if you like).
+3. On a push to a **registered + tracked** repo, ArchIntel verifies the HMAC signature (forged → `401`, audited), then re-indexes. Rapid pushes **coalesce** to the latest commit.
 
 ---
 
-## 28.10 Common operational issues
+## 7. Offline / local-first
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| Web shows network error / proxy `ECONNRESET` | `localhost`→IPv6 vs backend IPv4 | use `127.0.0.1` in `NEXT_PUBLIC_API_URL` (default); for prod, rebuild after setting it |
-| `/healthz` ok but chat 502/503 | LLM key missing/invalid | set `GROQ_API_KEY` or `ANTHROPIC_API_KEY` in `.env`, restart backend |
-| Answers find nothing relevant | local hash embedder (lexical) | switch to `sentence-transformers` + re-index (§28.7) |
-| Port already in use | another process on 8000/3000 | change `BACKEND_PORT` / `next dev -p`, update proxy target |
-| `chromadb` permission error | `./.archintel` not writable / created by Docker as root | `sudo chown -R "$USER" ./.archintel` or `rm -rf ./.archintel/chroma` |
-| Private repo clone fails | no token | set `GITHUB_TOKEN` (scope `repo:read`) |
-| Indexing a GitHub URL hangs | no network / huge repo | check connectivity; size caps apply (`MAX_REPO_BYTES`) |
+ArchIntel can run with **zero external API calls**:
 
-More: [Getting Started §23.6](23-getting-started.md#236-common-issues-and-fixes) and
-[Failure Modes (doc 26)](26-failure-modes.md).
+```ini
+LLM_PROVIDER=ollama
+OLLAMA_MODEL=llama3.1            # ollama pull llama3.1
+EMBEDDING_PROVIDER=local        # or sentence-transformers (also local)
+# — or, for the SynapseOS embedding posture —
+SYNAPSEOS_MODE=true             # pins the Ollama code model, disables external calls
+OLLAMA_CODE_MODEL=qwen2.5-coder
+```
+
+Start Ollama (`ollama serve`), pull a model, and everything — index, chat, gaps, graph, check-before-write — runs on local compute. All operations are metered as `local: true` ($0).
 
 ---
 
-## 28.11 What's runnable today vs upcoming
+## 8. Make targets
 
-| Surface | Status |
-|---|---|
-| Backend API (`/index-repo`, `/repo-status`, `/chat`, `/chunks`, `/repo-gaps`, `/healthz`) | ✅ built (Phases 0–3) |
-| Web app (landing · index progress · chat with citations · gaps dashboard) | ✅ built (Phase 2/3) |
-| Call graph + graph-expanded retrieval + gap detection/injection | ✅ built (Phase 3) |
-| Architecture visualization (graph view) | ⬜ Phase 4 |
-| Chrome extension | ⬜ Phase 5 |
-| CLI (`archintel …`) | ⬜ Phase 6 (use the HTTP API for now) |
-| Gemini / Ollama providers + fallback chain | ⬜ Phase 7 (Groq + Claude available now) |
+| Command | Does |
+|---------|------|
+| `make setup` | venv + install backend + copy `.env` |
+| `make backend` | run FastAPI (`:8000`, reload) |
+| `make web` / `cd web && npm run dev` | run the Next.js dev server (`:3000`) |
+| `make extension` | build the MV3 extension → `extension/dist` |
+| `make cli` | install the `archintel` CLI |
+| `make test` / `make test-cli` | backend test suite / CLI tests |
+| `make lint` · `make typecheck` · `make layercheck` | ruff · mypy(strict on `core/`) · import-linter |
+| `make gen-types` | regenerate `shared/ts` + `openapi.json` from the live app |
+| `make tracker` | refresh the live-metrics block of the phase tracker |
+| `make eval` | run the gap-detector eval harness |
 
-Live status is always in the [Phase Tracker (doc 10)](10-phase-tracker.md).
+---
+
+## 9. Troubleshooting
+
+| Symptom | Cause → Fix |
+|---------|-------------|
+| `healthz` shows `chroma: unreachable` | `CHROMA_PERSIST_DIR` not writable → check the path / permissions. |
+| Web shows network errors | Backend not running, or wrong proxy target → start `make backend`; the proxy points at `127.0.0.1:8000` (IPv4, not `localhost`/IPv6). |
+| `/chat` returns a provider error | Missing/invalid key for `LLM_PROVIDER` → set the right `*_API_KEY`, or add a `LLM_FALLBACK_CHAIN`. |
+| Extension can't reach the backend | Set the backend URL in the extension popup; ensure it's in the manifest `host_permissions` (localhost/127.0.0.1 by default). |
+| Indexing "failed" on a private repo | Set `GITHUB_TOKEN`. |
+| Semantic search not improving results | You're on the default lexical hash embedder → install `[semantic]` + set `EMBEDDING_PROVIDER=sentence-transformers` (this triggers a one-time re-index). |
+| Switched embedding model, old results linger | A collection is pinned to one embedder; switching creates a **new** collection → re-index. |
+
+---
+
+## 10. Where state lives (and how to reset)
+
+Everything is under `./.archintel/`:
+
+```bash
+rm -rf .archintel        # full reset — forces a fresh index of everything
+make clean               # caches only (pytest/ruff/mypy) — keeps your indexes
+```
+
+Per-repo deletion: the CLI/engine `forget(repo_id)` purges a single repo across all stores.
+
+---
+
+<div align="center">
+
+**Next:** [User Guide →](29-user-guide.md) · [Phase Tracker](10-phase-tracker.md) · [Learning Guide](../learning.md)
+
+</div>
