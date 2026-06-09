@@ -1,14 +1,14 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState } from "react";
 
 import { GapFilters } from "@/components/gaps/GapFilters";
 import { GapTable } from "@/components/gaps/GapTable";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 import { useGaps } from "@/lib/hooks";
 
-export default function GapsPage({ params }: { params: Promise<{ repoId: string }> }) {
-  const { repoId } = use(params);
+export default function GapsPage({ params }: { params: { repoId: string } }) {
+  const { repoId } = params;
   const [family, setFamily] = useState("");
   const [severity, setSeverity] = useState("");
   const { data, isLoading, error } = useGaps(repoId, { family, severity });

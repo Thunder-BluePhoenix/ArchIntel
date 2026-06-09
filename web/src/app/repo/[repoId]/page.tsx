@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { use } from "react";
 
 import { ChatView } from "@/components/chat/ChatView";
 import { IndexProgress } from "@/components/IndexProgress";
@@ -10,9 +9,9 @@ import { useRepoStatus } from "@/lib/hooks";
 export default function RepoWorkspace({
   params,
 }: {
-  params: Promise<{ repoId: string }>;
+  params: { repoId: string };
 }) {
-  const { repoId } = use(params);
+  const { repoId } = params;
   const { data: status, isLoading, error } = useRepoStatus(repoId);
 
   if (isLoading || !status) {

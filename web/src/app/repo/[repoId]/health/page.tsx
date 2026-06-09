@@ -1,13 +1,11 @@
 "use client";
 
-import { use } from "react";
-
 import { HealthCard } from "@/components/health/HealthCard";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 import { useHealth, useRepoCost } from "@/lib/hooks";
 
-export default function HealthPage({ params }: { params: Promise<{ repoId: string }> }) {
-  const { repoId } = use(params);
+export default function HealthPage({ params }: { params: { repoId: string } }) {
+  const { repoId } = params;
   const { data, isLoading, error } = useHealth(repoId);
   const { data: cost } = useRepoCost(repoId);
 

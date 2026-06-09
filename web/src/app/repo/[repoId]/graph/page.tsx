@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState } from "react";
 
 import { GraphCanvas } from "@/components/graph/GraphCanvas";
 import { NodeInspector } from "@/components/graph/NodeInspector";
@@ -9,8 +9,8 @@ import { api } from "@/lib/api";
 import { useGraph } from "@/lib/hooks";
 import type { GraphNode, GraphQueryResult } from "@/lib/types";
 
-export default function GraphPage({ params }: { params: Promise<{ repoId: string }> }) {
-  const { repoId } = use(params);
+export default function GraphPage({ params }: { params: { repoId: string } }) {
+  const { repoId } = params;
   const [level, setLevel] = useState("module");
   const [focus, setFocus] = useState("");
   const [appliedFocus, setAppliedFocus] = useState("");
