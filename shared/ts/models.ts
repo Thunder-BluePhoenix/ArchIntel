@@ -69,6 +69,28 @@ export interface Chunk {
   chunk_version?: number;
 }
 
+export interface ChunkQualityMetrics {
+  chunk_size_distribution?: ChunkSizeDistribution;
+  oversize_rate?: number;
+  call_resolution_rate?: number;
+  docstring_coverage_rate?: number;
+  test_detection_rate?: number;
+  orphan_rate?: number;
+  avg_calls_out?: number;
+  avg_called_by?: number;
+  warnings?: string[];
+  computed_at?: number;
+  commit_sha?: string | null;
+}
+
+export interface ChunkSizeDistribution {
+  p10?: number;
+  p50?: number;
+  p90?: number;
+  p99?: number;
+  max?: number;
+}
+
 export type ChunkType = "module" | "class" | "function" | "method" | "test" | "doc";
 
 export interface ChunkView {
@@ -438,6 +460,8 @@ export interface RepoStatus {
   gaps_computed_at?: number | null;
   gaps_commit_sha?: string | null;
   index_cost_usd?: number;
+  chunk_quality_metrics?: ChunkQualityMetrics | null;
+  quality_warnings?: string[];
   error?: string | null;
 }
 

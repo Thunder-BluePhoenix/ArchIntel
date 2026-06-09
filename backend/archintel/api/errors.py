@@ -66,6 +66,14 @@ def install_error_handlers(app: FastAPI) -> None:
                               {"focus": str(exc)}),
         )
 
+    @app.exception_handler(ValueError)
+    async def _bad_request(_: Request, exc: ValueError) -> JSONResponse:
+        # engine input errors (no diff source, unsupported provider, group mismatch, …)
+        return JSONResponse(
+            status_code=400,
+            content=_envelope("invalid_request", str(exc)),
+        )
+
     @app.exception_handler(CostCapError)
     async def _cost_cap(_: Request, exc: CostCapError) -> JSONResponse:
         return JSONResponse(

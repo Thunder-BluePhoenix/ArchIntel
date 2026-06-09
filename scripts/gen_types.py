@@ -68,6 +68,7 @@ def collect_model_schemas() -> dict[str, Any]:
         m.RepoGroup, m.CreateGroupRequest, m.GroupMemberRequest, m.CrossRepoEdge,
         m.GroupGraph, m.GroupGaps,
         m.GraphQueryRequest, m.GraphQueryResult, m.GraphQueryInterpretation,
+        m.ChunkQualityMetrics, m.ChunkSizeDistribution,
     ]
     collected: dict[str, Any] = {}
     for model in curated:

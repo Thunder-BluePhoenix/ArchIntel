@@ -134,6 +134,105 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "ChunkQualityMetrics": {
+        "description": "Did chunking + resolution actually work on this repo? (docs/21 \u00a721.2).",
+        "properties": {
+          "avg_called_by": {
+            "default": 0.0,
+            "title": "Avg Called By",
+            "type": "number"
+          },
+          "avg_calls_out": {
+            "default": 0.0,
+            "title": "Avg Calls Out",
+            "type": "number"
+          },
+          "call_resolution_rate": {
+            "default": 0.0,
+            "title": "Call Resolution Rate",
+            "type": "number"
+          },
+          "chunk_size_distribution": {
+            "$ref": "#/components/schemas/ChunkSizeDistribution"
+          },
+          "commit_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Sha"
+          },
+          "computed_at": {
+            "default": 0,
+            "title": "Computed At",
+            "type": "integer"
+          },
+          "docstring_coverage_rate": {
+            "default": 0.0,
+            "title": "Docstring Coverage Rate",
+            "type": "number"
+          },
+          "orphan_rate": {
+            "default": 0.0,
+            "title": "Orphan Rate",
+            "type": "number"
+          },
+          "oversize_rate": {
+            "default": 0.0,
+            "title": "Oversize Rate",
+            "type": "number"
+          },
+          "test_detection_rate": {
+            "default": 0.0,
+            "title": "Test Detection Rate",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "ChunkQualityMetrics",
+        "type": "object"
+      },
+      "ChunkSizeDistribution": {
+        "properties": {
+          "max": {
+            "default": 0,
+            "title": "Max",
+            "type": "integer"
+          },
+          "p10": {
+            "default": 0,
+            "title": "P10",
+            "type": "integer"
+          },
+          "p50": {
+            "default": 0,
+            "title": "P50",
+            "type": "integer"
+          },
+          "p90": {
+            "default": 0,
+            "title": "P90",
+            "type": "integer"
+          },
+          "p99": {
+            "default": 0,
+            "title": "P99",
+            "type": "integer"
+          }
+        },
+        "title": "ChunkSizeDistribution",
+        "type": "object"
+      },
       "ChunkView": {
         "properties": {
           "chunk_id": {
@@ -1709,6 +1808,16 @@
             "title": "Chunk Count",
             "type": "integer"
           },
+          "chunk_quality_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChunkQualityMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "edge_count": {
             "default": 0,
             "title": "Edge Count",
@@ -1761,6 +1870,13 @@
             "default": 0.0,
             "title": "Progress",
             "type": "number"
+          },
+          "quality_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Warnings",
+            "type": "array"
           },
           "repo_id": {
             "title": "Repo Id",

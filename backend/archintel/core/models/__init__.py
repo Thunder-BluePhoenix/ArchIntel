@@ -59,6 +59,7 @@ from archintel.core.models.provider import (
     ProviderInfo,
     ProvidersInfo,
 )
+from archintel.core.models.quality import ChunkQualityMetrics, ChunkSizeDistribution
 from archintel.core.models.repo import (
     IndexRequest,
     IndexResponse,
@@ -108,6 +109,8 @@ __all__ = [
     "ConsistencyReport",
     "Episode",
     "StructuredRecall",
+    "ChunkQualityMetrics",
+    "ChunkSizeDistribution",
     "HealthDragger",
     "HealthReport",
     "HealthScore",

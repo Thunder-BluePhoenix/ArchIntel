@@ -22,6 +22,7 @@ from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
 from archintel.core.ingestion.discovery import Discovery
+from archintel.core.metrics.quality import compute_quality_metrics
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
 from archintel.core.providers.base import EmbeddingProvider
@@ -29,6 +30,7 @@ from archintel.core.retrieval.embedding_text import build_embedding_text
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapStore
 from archintel.core.store.healthstore import HealthStore
+from archintel.core.store.qualitystore import QualityStore
 from archintel.core.store.registry import RepoRegistry
 
 log = structlog.get_logger(__name__)
@@ -49,6 +51,7 @@ class IngestionPipeline:
         gaps: GapStore,
         health: HealthStore,
         meter: CostMeter,
+        quality: QualityStore,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
     ) -> None:
@@ -61,6 +64,7 @@ class IngestionPipeline:
         self._gaps = gaps
         self._health = health
         self._meter = meter
+        self._quality = quality
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
 
@@ -155,6 +159,13 @@ class IngestionPipeline:
                 "ingest.graphed",
                 repo_id=repo_id, edges=len(graph_data.edges), nodes=len(chunks), tested=tested,
             )
+
+            # ── chunking-quality metrics (docs/21): intrinsic pipeline health ──
+            quality = compute_quality_metrics(chunks, commit_sha=cloned.commit_sha)
+            self._quality.put(repo_id, quality)
+            if quality.warnings:
+                log.warning("ingest.quality_warnings", repo_id=repo_id,
+                            resolution=quality.call_resolution_rate, count=len(quality.warnings))
 
             # ── re-index diff: embed only added/changed; delete removed (docs/12 §12.3) ──
             self._registry.set_progress(

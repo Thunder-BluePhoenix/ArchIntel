@@ -110,6 +110,28 @@ Every dependency, a pinned/target version (as of 2026-06), and **why** it was ch
 
 ---
 
+## 8.8 As-built deltas (what actually shipped, Phases 0–10)
+
+This doc states the *intended* stack + rationale. The implementation deliberately chose a **leaner dependency set** — fewer libraries, less surface, same behavior. Recorded here so the doc matches reality:
+
+| Intended (above) | As-built | Why the change |
+|---|---|---|
+| `anthropic` / `google-generativeai` / `ollama` SDKs | **`httpx` only** — one call shape per provider (`claude.py`/`groq.py`/`gemini.py`/`ollama.py`) | Four SDKs = four dependency trees + auth quirks; one `httpx` surface keeps `core` light and the providers symmetric. **Groq** (OpenAI-compatible) was added as a fast, free dev/test provider. |
+| `GitPython` / `pygit2` | **stdlib `subprocess` + `git`** (`cloner.py`, `diff/source.py`) | Clone + `rev-parse` + `diff`/`show` are a handful of CLI calls; no library needed. |
+| `SQLModel` / SQLAlchemy | **stdlib `sqlite3`** (raw SQL, WAL) | Stores are small + relational; raw SQL is zero-dep and transparent. **Alembic** still manages the `registry`; derived stores self-heal (`CREATE TABLE IF NOT EXISTS`). |
+| `tiktoken` | **char/4 token approximation** | Avoids a heavy dep; good enough for budgeting + cost estimates. |
+| `tenacity` | **plain try/except advance** in `FallbackLLMProvider` | The chain only needs "advance on error before first token"; a retry lib was overkill. |
+| `aiofiles` | sync file IO in discovery | Indexing is a background job; sync IO is simpler and fine. |
+| **PyYAML** *(not previously listed)* | **added** | Loads `config/pricing.yaml` for cost tracking (with a built-in fallback if absent). |
+| web: `shadcn/ui` + Radix + `zod` + `@microsoft/fetch-event-source` | **plain Tailwind + a custom `fetch`-reader SSE client** | Fewer deps, reliable headless build; **shiki** + **Cytoscape** + **TanStack Query** are used as intended. |
+| extension: "reuse web components" | **duplicated minimal chat in the extension** | Separate Vite build root; a shared UI package is a future consolidation. |
+| `pnpm` workspaces | **npm** (web + extension) | Simpler on the dev machine; lockfiles are per-package. |
+| CLI packaging | **hatchling** (`cli/pyproject.toml`, `project.scripts archintel`) | Standard, minimal build backend. |
+
+Net effect: the engine's third-party footprint is essentially `fastapi`, `pydantic`, `chromadb`, `httpx`, `structlog`, `pyyaml`, `tree-sitter*`, and (optional) `sentence-transformers` — everything else is stdlib. That's what makes the in-process CLI / SynapseOS embedding genuinely lightweight.
+
+---
+
 ## 8.7 Version pinning summary
 
 - **Hard-pinned (reproducibility-critical):** ChromaDB minor, tree-sitter + grammars (ABI/storage formats).

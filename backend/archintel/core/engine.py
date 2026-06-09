@@ -39,6 +39,7 @@ from archintel.core.store.episodestore import EpisodeStore
 from archintel.core.store.gapstore import GapPage, GapStore
 from archintel.core.store.groupstore import GroupStore
 from archintel.core.store.healthstore import HealthStore
+from archintel.core.store.qualitystore import QualityStore
 from archintel.core.store.registry import RepoRegistry
 
 
@@ -76,6 +77,7 @@ class ArchIntelEngine:
         self.cost_store = CostStore(settings.sqlite_path)
         self.groups = GroupStore(settings.sqlite_path)
         self.episodes = EpisodeStore(settings.sqlite_path)
+        self.quality_store = QualityStore(settings.sqlite_path)
         self.meter = CostMeter(
             self.cost_store, user_id=settings.user_id,
             max_index_cost_usd=settings.max_index_cost_usd,
@@ -96,6 +98,7 @@ class ArchIntelEngine:
             gaps=self.gaps_store,
             health=self.health_store,
             meter=self.meter,
+            quality=self.quality_store,
             chunk_window_lines=settings.chunk_window_lines,
         )
         self._retriever = Retriever(self.chroma, self.embedder, self.graph)
@@ -136,6 +139,10 @@ class ArchIntelEngine:
         status.gaps_computed_at = computed_at
         status.gaps_commit_sha = gaps_sha
         status.index_cost_usd = self.cost_store.repo_index_cost(repo_id)
+        quality = self.quality_store.get(repo_id)
+        if quality is not None:
+            status.chunk_quality_metrics = quality
+            status.quality_warnings = quality.warnings
         return status
 
     # ── cost (docs/20 §20.4) ──
@@ -589,6 +596,7 @@ class ArchIntelEngine:
         self.graph.replace_repo(repo_id, [], [], {})
         self.gaps_store.replace_repo(repo_id, [], computed_at=0, commit_sha=None)
         self.episodes.forget(repo_id)
+        self.quality_store.delete(repo_id)
         self.registry.delete(repo_id)
 
     # ── health ──

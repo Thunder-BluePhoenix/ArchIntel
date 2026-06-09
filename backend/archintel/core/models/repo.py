@@ -6,6 +6,8 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
+from archintel.core.models.quality import ChunkQualityMetrics
+
 
 class RepoState(str, Enum):
     QUEUED = "queued"
@@ -75,4 +77,6 @@ class RepoStatus(BaseModel):
     gaps_computed_at: int | None = None   # docs/09 §9.5.3
     gaps_commit_sha: str | None = None
     index_cost_usd: float = 0.0           # cost of indexing this repo (docs/20 §20.4)
+    chunk_quality_metrics: ChunkQualityMetrics | None = None  # docs/21
+    quality_warnings: list[str] = Field(default_factory=list)
     error: str | None = None
