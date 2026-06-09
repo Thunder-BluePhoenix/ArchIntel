@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS nodes (
     out_degree   INTEGER NOT NULL DEFAULT 0,
     centrality   REAL NOT NULL DEFAULT 0.0,
     external_calls TEXT NOT NULL DEFAULT '[]',
+    provided_routes TEXT NOT NULL DEFAULT '[]',
+    consumed_routes TEXT NOT NULL DEFAULT '[]',
     last_modified_commit TEXT,
     last_modified_ts     INTEGER
 );
@@ -71,10 +73,11 @@ class GraphStore:
             conn.executescript(_SCHEMA)
             # idempotent self-heal for DBs created before external_calls was added
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(nodes)")}
-            if "external_calls" not in cols:
-                conn.execute(
-                    "ALTER TABLE nodes ADD COLUMN external_calls TEXT NOT NULL DEFAULT '[]'"
-                )
+            for col in ("external_calls", "provided_routes", "consumed_routes"):
+                if col not in cols:
+                    conn.execute(
+                        f"ALTER TABLE nodes ADD COLUMN {col} TEXT NOT NULL DEFAULT '[]'"
+                    )
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._path, timeout=30)
@@ -96,8 +99,9 @@ class GraphStore:
                 """INSERT INTO nodes (chunk_id, repo_id, name, symbol_path, file, type,
                        language, is_exported, is_entrypoint, has_test, start_line, end_line,
                        in_degree, out_degree, centrality, external_calls,
+                       provided_routes, consumed_routes,
                        last_modified_commit, last_modified_ts)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 [
                     (
                         n.chunk_id, repo_id, n.name, n.symbol_path, n.file, n.type.value,
@@ -107,6 +111,8 @@ class GraphStore:
                         metrics[n.chunk_id].out_degree,
                         metrics[n.chunk_id].centrality,
                         json.dumps(n.external_calls),
+                        json.dumps(n.provided_routes),
+                        json.dumps(n.consumed_routes),
                         n.last_modified_commit, n.last_modified_ts,
                     )
                     for n in nodes

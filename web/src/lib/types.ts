@@ -46,6 +46,31 @@ export interface Citation {
   symbol_path: string;
   score: number;
   via?: "vector" | "graph" | "gap";
+  repo_id?: string | null;
+  repo_name?: string | null;
+}
+
+// ── Multi-repo groups (docs/13) ──
+export interface RepoGroup {
+  group_id: string;
+  name: string;
+  embedding_model: string;
+  member_repo_ids: string[];
+  created_at: number;
+}
+
+export interface CrossRepoEdge {
+  source_repo_id: string;
+  target_repo_id: string;
+  kind: string;
+  confidence: number;
+  evidence: string;
+}
+
+export interface GroupGraph {
+  group_id: string;
+  repos: { repo_id: string; name: string; node_count: number }[];
+  cross_repo_edges: CrossRepoEdge[];
 }
 
 export interface ChatMessage {
@@ -54,7 +79,8 @@ export interface ChatMessage {
 }
 
 export interface ChatRequest {
-  repo_id: string;
+  repo_id?: string;
+  repo_group_id?: string | null;
   message: string;
   history?: ChatMessage[];
   provider?: string | null;

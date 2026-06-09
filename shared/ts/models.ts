@@ -62,6 +62,8 @@ export interface Chunk {
   is_entrypoint?: boolean;
   base_classes?: string[];
   external_calls?: string[];
+  provided_routes?: string[];
+  consumed_routes?: string[];
   raw_call_sites?: string[];
   content_hash: string;
   last_modified_ts?: number | null;

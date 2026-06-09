@@ -31,7 +31,7 @@ export function CitationCard({
       setLoading(true);
       setError(null);
       try {
-        const chunk = await api.getChunk(repoId, citation.chunk_id);
+        const chunk = await api.getChunk(citation.repo_id ?? repoId, citation.chunk_id);
         setHtml(await highlightCode(chunk.code, chunk.language));
       } catch {
         setError("Could not load source.");
@@ -52,6 +52,11 @@ export function CitationCard({
           [{index + 1}] {citation.symbol_path}
         </span>
         <span className="flex items-center gap-2">
+          {citation.repo_name && (
+            <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] text-indigo-300">
+              {citation.repo_name}
+            </span>
+          )}
           <span className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] uppercase text-neutral-400">
             {citation.via ?? "vector"} · {citation.score.toFixed(2)}
           </span>

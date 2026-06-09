@@ -90,7 +90,8 @@ export interface ChatTurn {
 }
 
 /** Streaming chat state machine for a single repo. */
-export function useChat(repoId: string) {
+/** Chat against a single repo, or across a group when `repoGroupId` is set (docs/13). */
+export function useChat(repoId: string, repoGroupId?: string | null) {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -122,7 +123,9 @@ export function useChat(repoId: string) {
 
       try {
         await streamChat(
-          { repo_id: repoId, message, history },
+          repoGroupId
+            ? { repo_group_id: repoGroupId, message, history }
+            : { repo_id: repoId, message, history },
           {
             onCitations: (citations) => patchLast({ citations }),
             onToken: (delta) =>
@@ -154,7 +157,7 @@ export function useChat(repoId: string) {
         abortRef.current = null;
       }
     },
-    [busy, repoId, turns],
+    [busy, repoId, repoGroupId, turns],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);

@@ -11,15 +11,54 @@ from __future__ import annotations
 
 import json
 
+from archintel.core.api_routes import routes_match
 from archintel.core.models.group import CrossRepoEdge
 
 # names too generic to be a meaningful shared contract
 _COMMON = {"__init__", "main", "run", "get", "post", "handle", "setup", "init", "create", "update"}
 
 
+def _json_list(node: dict, key: str) -> list[str]:
+    raw = node.get(key)
+    if isinstance(raw, str):
+        try:
+            return list(json.loads(raw))
+        except json.JSONDecodeError:
+            return []
+    return list(raw or [])
+
+
+def _api_endpoint_edges(members: dict[str, dict]) -> list[CrossRepoEdge]:
+    """Link a repo that *calls* an API path to the repo that *serves* it (frontend↔backend).
+
+    Pure path-matching — no configured HTTP link. `fetch("/api/users/42")` in repo A matches
+    `@router.get("/api/users/{id}")` in repo B → an `api_endpoint` edge A→B.
+    """
+    # provider index: normalized served route → [(repo_id, serving symbol)]
+    providers: list[tuple[str, str, str]] = []  # (route, repo_id, name)
+    for rid, m in members.items():
+        for n in m["nodes"]:
+            for route in _json_list(n, "provided_routes"):
+                providers.append((route, rid, n.get("name", "")))
+
+    edges: list[CrossRepoEdge] = []
+    for rid, m in members.items():
+        for n in m["nodes"]:
+            for called in _json_list(n, "consumed_routes"):
+                for route, prid, served_by in providers:
+                    if prid != rid and routes_match(called, route):
+                        ev = f"`{n.get('name')}` calls `{called}` → served by `{served_by}`"
+                        edges.append(CrossRepoEdge(
+                            source_repo_id=rid, target_repo_id=prid, kind="api_endpoint",
+                            confidence=0.7, evidence=ev,
+                        ))
+                        break  # one edge per consumed route is enough
+    return edges
+
+
 def detect_cross_edges(members: dict[str, dict]) -> list[CrossRepoEdge]:
     """`members` maps repo_id → {"name": str, "nodes": list[node dict]}."""
-    edges: list[CrossRepoEdge] = []
+    edges: list[CrossRepoEdge] = list(_api_endpoint_edges(members))
 
     # ── shared_symbol ──
     sym_owners: dict[str, set[str]] = {}

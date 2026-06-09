@@ -12,6 +12,7 @@ from collections import Counter
 
 import structlog
 
+from archintel.core.api_routes import extract_routes
 from archintel.core.chunking.registry import default_chunkers, pick_chunker
 from archintel.core.cost.meter import CostMeter
 from archintel.core.gaps.runner import run_detectors
@@ -144,6 +145,10 @@ class IngestionPipeline:
             log.info("ingest.chunked", repo_id=repo_id, chunks=len(chunks))
             if not chunks:
                 raise ValueError("no_chunks_produced")
+
+            # annotate API endpoints served/called (for cross-repo frontend↔backend edges)
+            for chunk in chunks:
+                chunk.provided_routes, chunk.consumed_routes = extract_routes(chunk.code)
 
             # ── graphing: resolve calls → edges; fill calls_out/called_by/has_test/centrality ──
             self._registry.set_progress(

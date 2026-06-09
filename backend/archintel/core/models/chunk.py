@@ -55,6 +55,10 @@ class Chunk(BaseModel):
     is_entrypoint: bool = False
     base_classes: list[str] = Field(default_factory=list)  # CLASS chunks only (contract_drift)
     external_calls: list[str] = Field(default_factory=list)
+    # API endpoints this chunk *serves* (route decorators) vs *calls* (fetch/axios URLs) —
+    # used to infer cross-repo frontend↔backend edges without an explicit link (docs/13 §13.4).
+    provided_routes: list[str] = Field(default_factory=list)
+    consumed_routes: list[str] = Field(default_factory=list)
     # Transient: pre-resolution call expressions collected by chunkers; the Phase 3
     # resolver turns these into calls_out chunk-id edges (docs/04 §4.2, docs/06 §6.4).
     raw_call_sites: list[str] = Field(default_factory=list)

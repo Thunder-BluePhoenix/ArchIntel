@@ -8,10 +8,12 @@ import type {
   GapsResponse,
   GraphQueryResult,
   GraphSlice,
+  GroupGraph,
   HealthReport,
   IndexRequest,
   IndexResponse,
   RepoCostReport,
+  RepoGroup,
   RepoStatus,
 } from "@/lib/types";
 
@@ -80,6 +82,21 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ repo_id: repoId, question, confirm }),
     });
+  },
+
+  listRepos(): Promise<{ repo_id: string; owner: string; name: string; state: string }[]> {
+    return request("/repos");
+  },
+
+  createGroup(name: string, memberRepoIds: string[]): Promise<RepoGroup> {
+    return request<RepoGroup>("/repo-groups", {
+      method: "POST",
+      body: JSON.stringify({ name, member_repo_ids: memberRepoIds }),
+    });
+  },
+
+  repoGroupGraph(groupId: string): Promise<GroupGraph> {
+    return request<GroupGraph>(`/repo-groups/${encodeURIComponent(groupId)}/graph`);
   },
 
   repoGraph(
