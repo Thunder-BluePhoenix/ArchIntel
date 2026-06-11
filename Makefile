@@ -82,8 +82,8 @@ lint: ## Lint Python (ruff)
 format: ## Format Python (ruff format)
 	$(VENV)/bin/ruff format backend
 
-typecheck: ## Type-check the core engine (mypy strict)
-	$(VENV)/bin/mypy backend/archintel/core
+typecheck: ## Type-check the core engine (mypy)
+	$(VENV)/bin/mypy --config-file backend/pyproject.toml backend/archintel/core
 
 layercheck: ## Enforce the layering rule (import-linter): core/ is framework-free
 	cd backend && ../$(VENV)/bin/lint-imports

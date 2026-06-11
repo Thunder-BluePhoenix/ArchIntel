@@ -33,7 +33,7 @@ _PRICING_PATH = Path(__file__).resolve().parents[4] / "config" / "pricing.yaml"
 def _table() -> list[dict]:
     """Return the pricing rows (yaml file if available, else the built-in fallback)."""
     try:
-        import yaml  # type: ignore[import-untyped]
+        import yaml
 
         if _PRICING_PATH.is_file():
             data = yaml.safe_load(_PRICING_PATH.read_text())

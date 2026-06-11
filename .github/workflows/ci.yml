@@ -29,7 +29,7 @@ jobs:
         run: cd backend && ../.venv/bin/lint-imports
 
       - name: Type-check core (mypy)
-        run: .venv/bin/mypy backend/archintel/core
+        run: .venv/bin/mypy --config-file backend/pyproject.toml backend/archintel/core
 
       - name: DB migrations apply (alembic)
         env:
