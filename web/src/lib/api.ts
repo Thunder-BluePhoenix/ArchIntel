@@ -132,6 +132,24 @@ export const api = {
       body: JSON.stringify({ ...body, stream: false }),
     });
   },
+
+  // Per-repo webhook secret management (docs/18 §18.3)
+  getWebhookSecretStatus(repoId: string): Promise<{ repo_id: string; has_secret: boolean }> {
+    return request(`/repos/${encodeURIComponent(repoId)}/webhook-secret`);
+  },
+
+  setWebhookSecret(repoId: string, secret: string): Promise<{ repo_id: string; has_secret: boolean }> {
+    return request(`/repos/${encodeURIComponent(repoId)}/webhook-secret`, {
+      method: "PUT",
+      body: JSON.stringify({ secret }),
+    });
+  },
+
+  deleteWebhookSecret(repoId: string): Promise<{ ok: boolean }> {
+    return request(`/repos/${encodeURIComponent(repoId)}/webhook-secret`, {
+      method: "DELETE",
+    });
+  },
 };
 
 export { BASE as API_BASE };

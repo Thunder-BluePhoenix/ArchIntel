@@ -87,6 +87,7 @@ export interface ChatTurn {
   citations?: Citation[];
   streaming?: boolean;
   error?: string;
+  hole_signal?: import("@/lib/types").HoleSignal | null;
 }
 
 /** Chat against a single repo, or across a group when `repoGroupId` is set (docs/13).
@@ -150,6 +151,7 @@ export function useChat(
                 streaming: false,
                 content: resp.answer,
                 citations: resp.citations,
+                hole_signal: resp.hole_signal ?? null,
               }),
           },
           controller.signal,

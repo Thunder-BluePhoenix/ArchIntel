@@ -1,7 +1,28 @@
 "use client";
 
 import type { ChatTurn } from "@/lib/hooks";
+import type { HoleSignal } from "@/lib/types";
 import { CitationCard } from "@/components/chat/CitationCard";
+
+function HoleBanner({ signal }: { signal: HoleSignal }) {
+  const absent = signal.kind === "likely_absent";
+  return (
+    <div
+      className={`mt-2 rounded border px-3 py-2 text-xs ${
+        absent
+          ? "border-amber-600/40 bg-amber-950/30 text-amber-300"
+          : "border-yellow-700/30 bg-yellow-950/20 text-yellow-400"
+      }`}
+    >
+      <span className="mr-1 font-semibold">
+        {absent ? "⚠ Low retrieval confidence" : "⚠ Weak retrieval coverage"}
+      </span>
+      {absent
+        ? `Best match similarity: ${signal.best_sim.toFixed(2)} — this concept may not be implemented in this repo, or is named differently.`
+        : `Best match: ${signal.best_sim.toFixed(2)}, mean: ${signal.mean_sim.toFixed(2)} — this area may be underdocumented or thinly covered.`}
+    </div>
+  );
+}
 
 export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: string }) {
   if (turns.length === 0) {
@@ -28,6 +49,9 @@ export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: stri
             </p>
             {turn.error && (
               <p className="mt-1 text-xs text-red-400">⚠ {turn.error} (response interrupted)</p>
+            )}
+            {turn.role === "assistant" && turn.hole_signal && (
+              <HoleBanner signal={turn.hole_signal} />
             )}
             {turn.role === "assistant" && turn.citations && turn.citations.length > 0 && (
               <div className="mt-3 grid gap-1.5">

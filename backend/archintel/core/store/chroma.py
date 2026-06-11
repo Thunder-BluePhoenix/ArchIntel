@@ -148,3 +148,57 @@ class ChromaStore:
             self._client.delete_collection(collection_name(repo_id))
         except Exception:  # noqa: BLE001 - already absent
             pass
+
+    # ── centroid support for coarse-to-fine fan-out (docs/13) ──
+
+    def compute_and_store_centroid(self, repo_id: str) -> list[float] | None:
+        """Compute the mean embedding vector for the repo's collection and cache it.
+
+        Returns the centroid, or None if the collection is empty or embeddings unavailable.
+        Centroid is stored as a special sentinel document in a dedicated collection.
+        """
+        col = self._collection(repo_id)
+        n = col.count()
+        if n == 0:
+            return None
+        try:
+            # Fetch all embeddings in batches of 1000.
+            batch_size = 1000
+            all_vecs: list[list[float]] = []
+            offset = 0
+            while offset < n:
+                result = col.get(
+                    limit=batch_size, offset=offset, include=["embeddings"]
+                )
+                vecs = result.get("embeddings") or []
+                all_vecs.extend(vecs)
+                offset += batch_size
+                if len(vecs) < batch_size:
+                    break
+            if not all_vecs:
+                return None
+            dim = len(all_vecs[0])
+            centroid = [sum(v[i] for v in all_vecs) / len(all_vecs) for i in range(dim)]
+            centroid_col = self._client.get_or_create_collection(
+                name=collection_name(repo_id) + "__centroid",
+                metadata={"hnsw:space": "cosine"},
+            )
+            centroid_col.upsert(
+                ids=["centroid"],
+                embeddings=[centroid],
+                documents=["centroid"],
+                metadatas=[{"repo_id": repo_id}],
+            )
+            return centroid
+        except Exception:  # noqa: BLE001
+            return None
+
+    def get_centroid(self, repo_id: str) -> list[float] | None:
+        """Return the cached centroid vector, or None if not yet computed."""
+        try:
+            col = self._client.get_collection(collection_name(repo_id) + "__centroid")
+            result = col.get(ids=["centroid"], include=["embeddings"])
+            vecs = result.get("embeddings") or []
+            return vecs[0] if vecs else None
+        except Exception:  # noqa: BLE001
+            return None

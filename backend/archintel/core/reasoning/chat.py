@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 
 from archintel.core.cost.meter import CostMeter
 from archintel.core.graph.store import GraphStore
-from archintel.core.models.chat import ChatRequest, ChatResponse, Citation
+from archintel.core.models.chat import ChatRequest, ChatResponse, Citation, HoleSignalOut
 from archintel.core.models.provider import Completion, CompletionChunk
 from archintel.core.providers.base import EmbeddingProvider, LLMProvider
 from archintel.core.reasoning import gap_inject
@@ -46,7 +46,7 @@ class ChatOrchestrator:
 
     def _prepare(
         self, req: ChatRequest, repo_name: str, commit_sha: str
-    ) -> tuple[str, list[Citation], list[str]]:
+    ) -> tuple[str, list[Citation], list[str], HoleSignalOut | None]:
         """Retrieve, classify intent, inject gaps, and build the user-turn prompt."""
         ctx = self._retriever.retrieve(
             req.repo_id, req.message, req.top_k, expand_hops=req.expand_hops
@@ -78,6 +78,7 @@ class ChatOrchestrator:
                     chunks_block = f"{chunks_block}\n\n{chr(10).join(halo_blocks)}"
                     citations.extend(halo_cites)
 
+        hole_note = ctx.hole_signal.note if ctx.hole_signal else ""
         prompt = build_chat_prompt(
             repo_name=repo_name,
             commit_sha=commit_sha,
@@ -85,15 +86,23 @@ class ChatOrchestrator:
             question=req.message,
             history=[m.model_dump() for m in req.history],
             gap_context_block=gap_block,
+            hole_note=hole_note,
         )
-        return prompt, citations, gaps_referenced
+        hole_out: HoleSignalOut | None = None
+        if ctx.hole_signal is not None:
+            hs = ctx.hole_signal
+            hole_out = HoleSignalOut(
+                kind=hs.kind, best_sim=hs.best_sim,
+                mean_sim=hs.mean_sim, confidence=hs.confidence,
+            )
+        return prompt, citations, gaps_referenced, hole_out
 
     def answer(self, req: ChatRequest, *, repo_name: str, commit_sha: str) -> ChatResponse:
         """Non-streaming answer."""
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → 429
-        prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out = self._prepare(req, repo_name, commit_sha)
         completion = self._llm.complete(
             [{"role": "user", "content": prompt}],
             system=ACTIVE_SYSTEM_PROMPT,
@@ -113,6 +122,7 @@ class ChatOrchestrator:
             latency_ms=int((time.time() - started) * 1000),
             estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
+            hole_signal=hole_out,
         )
 
     async def stream(
@@ -122,7 +132,7 @@ class ChatOrchestrator:
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → surfaced as SSE error/429
-        prompt, citations, gaps_referenced = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out = self._prepare(req, repo_name, commit_sha)
         yield "citations", citations
 
         parts: list[str] = []
@@ -164,5 +174,6 @@ class ChatOrchestrator:
             latency_ms=int((time.time() - started) * 1000),
             estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
+            hole_signal=hole_out,
         )
         yield "done", response

@@ -100,8 +100,15 @@ class ArchIntelEngine:
             meter=self.meter,
             quality=self.quality_store,
             chunk_window_lines=settings.chunk_window_lines,
+            notify_webhook_url=settings.notify_webhook_url,
+            health_notify_delta=settings.health_notify_delta,
         )
-        self._retriever = Retriever(self.chroma, self.embedder, self.graph)
+        self._retriever = Retriever(
+            self.chroma, self.embedder, self.graph,
+            hole_hard_threshold=settings.hole_hard_threshold,
+            hole_soft_threshold=settings.hole_soft_threshold,
+            hole_flatness_eps=settings.hole_flatness_eps,
+        )
         self._chat = ChatOrchestrator(
             self._retriever, self.llm, self.gaps_store,
             graph=self.graph, chroma=self.chroma, embedder=self.embedder, meter=self.meter,

@@ -64,6 +64,9 @@ class RepoRecord(BaseModel):
     languages: dict[str, int] = Field(default_factory=dict)
     indexed_at: int | None = None
     error: str | None = None
+    owner_id: str = "local"              # docs/14 §14.3 — user who indexed this repo
+    sim_p50: float | None = None         # docs/09 §9.3.2 — p50 similarity calibration
+    sim_p90: float | None = None         # p90 similarity calibration
 
 
 class RepoStatus(BaseModel):

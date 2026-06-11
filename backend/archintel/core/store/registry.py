@@ -30,7 +30,15 @@ CREATE TABLE IF NOT EXISTS repos (
     progress        REAL NOT NULL DEFAULT 0.0,
     step_detail     TEXT,
     indexed_at      INTEGER,
-    error           TEXT
+    error           TEXT,
+    owner_id        TEXT NOT NULL DEFAULT 'local',
+    sim_p50         REAL,
+    sim_p90         REAL
+);
+
+CREATE TABLE IF NOT EXISTS repo_webhook_secrets (
+    repo_id         TEXT PRIMARY KEY,
+    secret_enc      TEXT NOT NULL
 );
 """
 
@@ -44,6 +52,15 @@ class RepoRegistry:
         with self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
+            # idempotent self-heal for DBs created before new columns were added
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(repos)")}
+            for col, defn in [
+                ("owner_id", "TEXT NOT NULL DEFAULT 'local'"),
+                ("sim_p50", "REAL"),
+                ("sim_p90", "REAL"),
+            ]:
+                if col not in cols:
+                    conn.execute(f"ALTER TABLE repos ADD COLUMN {col} {defn}")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._path, timeout=30)
@@ -66,16 +83,16 @@ class RepoRegistry:
                 """
                 INSERT INTO repos (repo_id, repo_url, owner, name, ref, commit_sha,
                                    state, embedding_model, chunk_count, languages,
-                                   indexed_at, error)
+                                   indexed_at, error, owner_id)
                 VALUES (:repo_id, :repo_url, :owner, :name, :ref, :commit_sha,
                         :state, :embedding_model, :chunk_count, :languages,
-                        :indexed_at, :error)
+                        :indexed_at, :error, :owner_id)
                 ON CONFLICT(repo_id) DO UPDATE SET
                     repo_url=excluded.repo_url, owner=excluded.owner, name=excluded.name,
                     ref=excluded.ref, commit_sha=excluded.commit_sha, state=excluded.state,
                     embedding_model=excluded.embedding_model, chunk_count=excluded.chunk_count,
                     languages=excluded.languages, indexed_at=excluded.indexed_at,
-                    error=excluded.error
+                    error=excluded.error, owner_id=excluded.owner_id
                 """,
                 {
                     "repo_id": record.repo_id,
@@ -90,6 +107,7 @@ class RepoRegistry:
                     "languages": json.dumps(record.languages),
                     "indexed_at": record.indexed_at,
                     "error": record.error,
+                    "owner_id": record.owner_id,
                 },
             )
 
@@ -154,6 +172,9 @@ class RepoRegistry:
             languages=json.loads(row["languages"]),
             indexed_at=row["indexed_at"],
             error=row["error"],
+            owner_id=row["owner_id"] if "owner_id" in row.keys() else "local",
+            sim_p50=row["sim_p50"] if "sim_p50" in row.keys() else None,
+            sim_p90=row["sim_p90"] if "sim_p90" in row.keys() else None,
         )
 
     def get_status(self, repo_id: str) -> RepoStatus | None:
@@ -179,4 +200,58 @@ class RepoRegistry:
         """List every registered repo."""
         with self._connect() as conn:
             rows = conn.execute("SELECT repo_id FROM repos ORDER BY indexed_at DESC").fetchall()
+        return [r for r in (self.get(row["repo_id"]) for row in rows) if r is not None]
+
+    def set_sim_calibration(self, repo_id: str, p50: float, p90: float) -> None:
+        """Store per-repo similarity calibration thresholds (docs/09 §9.3.2)."""
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE repos SET sim_p50=?, sim_p90=? WHERE repo_id=?",
+                (p50, p90, repo_id),
+            )
+
+    def get_sim_calibration(self, repo_id: str) -> tuple[float | None, float | None]:
+        """Return (p50, p90) similarity thresholds, or (None, None) if not calibrated."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT sim_p50, sim_p90 FROM repos WHERE repo_id=?", (repo_id,)
+            ).fetchone()
+        if row is None:
+            return None, None
+        return row["sim_p50"], row["sim_p90"]
+
+    # ── Per-repo webhook secrets (docs/18 §18.5, docs/14 §14.2) ──
+
+    def set_webhook_secret(self, repo_id: str, secret_enc: str) -> None:
+        """Upsert an encrypted per-repo webhook secret."""
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO repo_webhook_secrets (repo_id, secret_enc) VALUES (?,?)
+                   ON CONFLICT(repo_id) DO UPDATE SET secret_enc=excluded.secret_enc""",
+                (repo_id, secret_enc),
+            )
+
+    def get_webhook_secret_enc(self, repo_id: str) -> str | None:
+        """Return the encrypted secret token for a repo, or None."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT secret_enc FROM repo_webhook_secrets WHERE repo_id=?", (repo_id,)
+            ).fetchone()
+        return row["secret_enc"] if row else None
+
+    def delete_webhook_secret(self, repo_id: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM repo_webhook_secrets WHERE repo_id=?", (repo_id,)
+            )
+
+    # ── Owner isolation (docs/14 §14.3) ──
+
+    def list_for_owner(self, owner_id: str) -> list[RepoRecord]:
+        """List repos accessible to a given owner (owned or public)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT repo_id FROM repos WHERE owner_id=? ORDER BY indexed_at DESC",
+                (owner_id,),
+            ).fetchall()
         return [r for r in (self.get(row["repo_id"]) for row in rows) if r is not None]

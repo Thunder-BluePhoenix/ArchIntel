@@ -41,7 +41,7 @@ Repository: {repo_name} @ {commit_sha}
 ────────────────────────── CODE CONTEXT (retrieved source) ──────────────────────────
 {chunks_block}
 ──────────────────────────────────────────────────────────────────────────────────────
-{gap_context_block}
+{gap_context_block}{hole_note_block}
 Question: {question}
 
 Answer the question using only the context above. Cite chunks with [chunk:<id>].
@@ -71,14 +71,17 @@ def build_chat_prompt(
     question: str,
     history: list[dict[str, str]] | None = None,
     gap_context_block: str = "",
+    hole_note: str = "",
 ) -> str:
-    """Assemble the chat user-turn prompt (docs/25 §4). gap_context_block may be empty."""
+    """Assemble the chat user-turn prompt (docs/25 §4). gap/hole blocks may be empty."""
     gap_section = f"\n{gap_context_block}\n" if gap_context_block else ""
+    hole_section = f"\n{hole_note}\n" if hole_note else ""
     return ACTIVE_CHAT_PROMPT.format(
         repo_name=repo_name,
         commit_sha=commit_sha or "unknown",
         history_block=render_history(history or []),
         chunks_block=chunks_block or "(no relevant code was retrieved)",
         gap_context_block=gap_section,
+        hole_note_block=hole_section,
         question=question,
     )

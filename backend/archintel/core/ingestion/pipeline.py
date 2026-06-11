@@ -19,6 +19,8 @@ from archintel.core.gaps.runner import run_detectors
 from archintel.core.graph.builder import build_call_graph
 from archintel.core.graph.store import GraphStore
 from archintel.core.health.score import compute_health
+from archintel.core.notify import notify_health_delta
+from archintel.core.retrieval.holefinder import calibrate_threshold
 from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
@@ -55,6 +57,8 @@ class IngestionPipeline:
         quality: QualityStore,
         chunk_window_lines: int = 50,
         embed_batch: int = 256,
+        notify_webhook_url: str = "",
+        health_notify_delta: float = 5.0,
     ) -> None:
         self._registry = registry
         self._chroma = chroma
@@ -68,6 +72,8 @@ class IngestionPipeline:
         self._quality = quality
         self._chunkers = default_chunkers(window_lines=chunk_window_lines)
         self._embed_batch = embed_batch
+        self._notify_url = notify_webhook_url
+        self._notify_delta = health_notify_delta
 
     def repo_id_for(self, repo_url: str, ref: str | None) -> str:
         """Compute the stable repo_id for a request (used to reply before work starts)."""
@@ -215,6 +221,12 @@ class IngestionPipeline:
                 unchanged=len(chunks) - len(to_upsert), removed=len(removed),
             )
 
+            # ── similarity calibration for embedding-hole detection (docs/09 §9.3.2) ──
+            _calibrate_similarity(repo_id, to_upsert or chunks, self._embedder, self._registry)
+
+            # ── centroid for coarse-to-fine multi-repo fan-out (docs/13) ──
+            self._chroma.compute_and_store_centroid(repo_id)
+
             # ── detecting gaps: negative retrieval over the indexed structure (docs/06 §6.5) ──
             self._registry.set_progress(
                 repo_id, RepoState.DETECTING_GAPS,
@@ -225,9 +237,20 @@ class IngestionPipeline:
                 repo_id, gaps, computed_at=int(time.time()), commit_sha=cloned.commit_sha
             )
             # health score (docs/17): a presentation roll-up of gaps + graph, recorded per index
+            prev_health = self._health.latest(repo_id)
             health = compute_health(repo_id, chunks, gaps, commit_sha=cloned.commit_sha)
             self._health.record(health)
             log.info("ingest.gaps", repo_id=repo_id, gaps=len(gaps), health=health.overall)
+
+            # ── health-delta notification (docs/18 §18.4) ──
+            notify_health_delta(
+                repo_name=f"{record.owner}/{record.name}",
+                commit_sha=cloned.commit_sha or "",
+                before=prev_health.overall if prev_health else None,
+                after=health.overall,
+                webhook_url=self._notify_url,
+                min_delta=self._notify_delta,
+            )
 
             # ── finalize ──
             languages = Counter(c.language.value for c in chunks)
@@ -240,3 +263,38 @@ class IngestionPipeline:
             self._registry.mark_failed(repo_id, str(exc))
             log.error("ingest.failed", repo_id=repo_id, error=str(exc))
             raise
+
+
+def _calibrate_similarity(
+    repo_id: str,
+    chunks: list,
+    embedder: "EmbeddingProvider",
+    registry: RepoRegistry,
+    *,
+    sample_size: int = 200,
+) -> None:
+    """Sample chunk→self similarities to calibrate hole-detection thresholds (docs/09 §9.3.2).
+
+    Uses the first N chunks' embedding texts as proxy queries — a chunk should be its own
+    nearest neighbour, giving us the upper end of the similarity distribution to calibrate
+    HOLE_SOFT_THRESHOLD against.
+    """
+    from archintel.core.retrieval.embedding_text import build_embedding_text
+
+    sample = chunks[:sample_size] if len(chunks) > sample_size else chunks
+    if not sample:
+        return
+    try:
+        texts = [build_embedding_text(c) for c in sample]
+        vecs = embedder.embed(texts)
+        # cosine self-similarity = dot(v, v) / (|v||v|) = 1.0 for unit vecs;
+        # for non-unit vecs compute it properly.
+        import math
+        sims: list[float] = []
+        for v in vecs:
+            norm = math.sqrt(sum(x * x for x in v))
+            sims.append(1.0 if norm < 1e-9 else round(sum(x * x for x in v) / (norm * norm), 4))
+        cal = calibrate_threshold(sims)
+        registry.set_sim_calibration(repo_id, cal["p50"], cal["p90"])
+    except Exception:  # noqa: BLE001 - calibration is best-effort
+        pass

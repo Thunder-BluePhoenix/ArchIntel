@@ -12,6 +12,7 @@ export function WorkspaceNav({ repoId }: { repoId: string }) {
     { href: `${base}/health`, label: "Health" },
     { href: `${base}/graph`, label: "Graph" },
     { href: `${base}/gaps`, label: "Gaps" },
+    { href: `${base}/settings`, label: "Settings" },
   ];
   return (
     <nav className="flex items-center gap-1 border-b border-neutral-800 px-6 py-2 text-sm">

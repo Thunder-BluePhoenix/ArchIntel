@@ -36,6 +36,7 @@ export interface ChatResponse {
   latency_ms?: number;
   estimated_cost_usd?: number;
   gaps_referenced?: string[];
+  hole_signal?: HoleSignalOut | null;
 }
 
 export interface Chunk {
@@ -377,6 +378,13 @@ export interface HealthTrendPoint {
   overall?: number | null;
 }
 
+export interface HoleSignalOut {
+  kind: string;
+  best_sim: number;
+  mean_sim: number;
+  confidence: string;
+}
+
 export interface IndexRequest {
   repo_url: string;
   ref?: string | null;
@@ -447,6 +455,9 @@ export interface RepoRecord {
   languages?: Record<string, number>;
   indexed_at?: number | null;
   error?: string | null;
+  owner_id?: string;
+  sim_p50?: number | null;
+  sim_p90?: number | null;
 }
 
 export type RepoState = "queued" | "cloning" | "parsing" | "chunking" | "graphing" | "embedding" | "detecting_gaps" | "ready" | "failed";
@@ -482,4 +493,13 @@ export interface ValidationError {
   type: string;
   input?: unknown;
   ctx?: Record<string, unknown>;
+}
+
+export interface WebhookSecretRequest {
+  secret: string;
+}
+
+export interface WebhookSecretStatus {
+  repo_id: string;
+  has_secret: boolean;
 }

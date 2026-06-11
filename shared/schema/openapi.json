@@ -1758,6 +1758,11 @@
             "title": "Owner",
             "type": "string"
           },
+          "owner_id": {
+            "default": "local",
+            "title": "Owner Id",
+            "type": "string"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
@@ -1769,6 +1774,28 @@
           "repo_url": {
             "title": "Repo Url",
             "type": "string"
+          },
+          "sim_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sim P50"
+          },
+          "sim_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sim P90"
           },
           "state": {
             "$ref": "#/components/schemas/RepoState",
@@ -2003,6 +2030,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WebhookSecretRequest": {
+        "properties": {
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "title": "WebhookSecretRequest",
+        "type": "object"
+      },
+      "WebhookSecretStatus": {
+        "properties": {
+          "has_secret": {
+            "title": "Has Secret",
+            "type": "boolean"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id",
+          "has_secret"
+        ],
+        "title": "WebhookSecretStatus",
         "type": "object"
       }
     }
@@ -3010,6 +3068,130 @@
           }
         },
         "summary": "List Repos"
+      }
+    },
+    "/api/v1/repos/{repo_id}/webhook-secret": {
+      "delete": {
+        "description": "Remove the per-repo webhook secret (falls back to global GITHUB_WEBHOOK_SECRET).",
+        "operationId": "delete_webhook_secret_api_v1_repos__repo_id__webhook_secret_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Webhook Secret"
+      },
+      "get": {
+        "description": "Returns whether a per-repo webhook secret is set (never returns the plaintext).",
+        "operationId": "get_webhook_secret_status_api_v1_repos__repo_id__webhook_secret_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSecretStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Webhook Secret Status"
+      },
+      "put": {
+        "description": "Encrypt and store a per-repo webhook secret. Requires ARCHINTEL_SECRET_KEY to be set.",
+        "operationId": "set_webhook_secret_api_v1_repos__repo_id__webhook_secret_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSecretStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Webhook Secret"
       }
     },
     "/api/v1/webhooks/github": {

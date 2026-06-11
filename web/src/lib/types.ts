@@ -88,6 +88,14 @@ export interface ChatRequest {
   stream?: boolean;
 }
 
+// Retrieval-confidence hole signal (docs/09 §9.3)
+export interface HoleSignal {
+  kind: "likely_absent" | "underdeveloped";
+  best_sim: number;
+  mean_sim: number;
+  confidence: "high" | "medium";
+}
+
 export interface ChatResponse {
   repo_id: string;
   answer: string;
@@ -96,6 +104,7 @@ export interface ChatResponse {
   model_used: string;
   usage: Record<string, number>;
   latency_ms: number;
+  hole_signal?: HoleSignal | null;
 }
 
 // SSE event payloads emitted by POST /chat?stream=true (docs/05 §5.3).

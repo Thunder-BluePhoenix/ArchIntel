@@ -36,6 +36,14 @@ class Citation(BaseModel):
     repo_name: str | None = None
 
 
+class HoleSignalOut(BaseModel):
+    """Serialisable form of a retrieval-confidence hole (docs/09 §9.3)."""
+    kind: str        # "likely_absent" | "underdeveloped"
+    best_sim: float
+    mean_sim: float
+    confidence: str  # "high" | "medium"
+
+
 class ChatResponse(BaseModel):
     repo_id: str
     answer: str
@@ -46,3 +54,4 @@ class ChatResponse(BaseModel):
     latency_ms: int = 0
     estimated_cost_usd: float = 0.0  # this answer's LLM cost (docs/20 §20.4)
     gaps_referenced: list[str] = Field(default_factory=list)  # gap_ids surfaced (docs/09 §9.2)
+    hole_signal: HoleSignalOut | None = None  # docs/09 §9.3 — None means retrieval healthy

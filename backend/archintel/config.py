@@ -77,6 +77,19 @@ class Settings(BaseSettings):
     cost_warn_fraction: float = 0.80       # warn at 80% of a cap
     cost_caps_enabled: bool = False        # off by default (local/single-user pays their own bill)
 
+    # ── Security (docs/14) ──
+    archintel_secret_key: str = ""          # AES master key for per-repo secret encryption
+    webhook_ip_allowlist: str = ""          # comma-separated IPs/CIDRs; empty = disabled
+
+    # ── Health notifications (docs/18 §18.4) ──
+    notify_webhook_url: str = ""            # Slack/Discord incoming webhook URL
+    health_notify_delta: float = 5.0        # min point drop/rise to trigger notification
+
+    # ── Embedding-hole detection (docs/09 §9.3) ──
+    hole_hard_threshold: float = 0.30       # below this → likely_absent
+    hole_soft_threshold: float = 0.42       # below this + flat → underdeveloped
+    hole_flatness_eps: float = 0.05         # max(best−mean) below which neighborhood is "flat"
+
     # ── Logging ──
     log_level: str = "info"
 
