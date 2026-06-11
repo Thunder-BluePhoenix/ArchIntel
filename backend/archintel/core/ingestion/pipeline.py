@@ -25,6 +25,7 @@ from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
 from archintel.core.ingestion.discovery import Discovery
+from archintel.core.ingestion.history import CommitHistoryStore, ingest_history
 from archintel.core.metrics.quality import compute_quality_metrics
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
@@ -74,6 +75,7 @@ class IngestionPipeline:
         self._embed_batch = embed_batch
         self._notify_url = notify_webhook_url
         self._notify_delta = health_notify_delta
+        self._history = CommitHistoryStore(registry._path)
 
     def repo_id_for(self, repo_url: str, ref: str | None) -> str:
         """Compute the stable repo_id for a request (used to reply before work starts)."""
@@ -143,10 +145,13 @@ class IngestionPipeline:
                 except OSError as exc:  # skip-and-continue (docs/26 §2d)
                     log.warning("ingest.read_failed", repo_id=repo_id, file=f.path, error=str(exc))
                     continue
-                sha, ts = commits.for_file(f.path)
+                sha, ts, author = commits.for_file_full(f.path)
+                churn = commits.churn_count(f.path)
                 for chunk in chunker.chunk(repo_id, f.path, text, self._embedder.name):
                     chunk.last_modified_commit = sha
                     chunk.last_modified_ts = ts
+                    chunk.last_author = author
+                    chunk.churn_count = churn
                     chunks.append(chunk)
             log.info("ingest.chunked", repo_id=repo_id, chunks=len(chunks))
             if not chunks:
@@ -227,12 +232,20 @@ class IngestionPipeline:
             # ── centroid for coarse-to-fine multi-repo fan-out (docs/13) ──
             self._chroma.compute_and_store_centroid(repo_id)
 
+            # ── commit history ingestion (historical layer) ──
+            commit_records = ingest_history(cloned.path)
+            if commit_records:
+                self._history.replace_repo(repo_id, commit_records)
+                log.info("ingest.history", repo_id=repo_id, commits=len(commit_records))
+
             # ── detecting gaps: negative retrieval over the indexed structure (docs/06 §6.5) ──
             self._registry.set_progress(
                 repo_id, RepoState.DETECTING_GAPS,
                 STATE_PROGRESS[RepoState.DETECTING_GAPS], "detecting gaps",
             )
-            gaps = run_detectors(repo_id, chunks)
+            # Preserve first_seen_at so gap age accumulates across re-indexes
+            prior_first_seen = self._gaps.get_prior_first_seen(repo_id)
+            gaps = run_detectors(repo_id, chunks, prior_first_seen=prior_first_seen)
             self._gaps.replace_repo(
                 repo_id, gaps, computed_at=int(time.time()), commit_sha=cloned.commit_sha
             )

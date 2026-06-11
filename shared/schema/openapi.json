@@ -239,6 +239,17 @@
             "title": "Chunk Id",
             "type": "string"
           },
+          "churn_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Churn Count"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -254,6 +265,17 @@
           "language": {
             "title": "Language",
             "type": "string"
+          },
+          "last_author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Author"
           },
           "repo_id": {
             "title": "Repo Id",
@@ -658,6 +680,17 @@
           "family": {
             "$ref": "#/components/schemas/GapFamily"
           },
+          "first_seen_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Seen At"
+          },
           "gap_id": {
             "title": "Gap Id",
             "type": "string"
@@ -800,7 +833,8 @@
         "enum": [
           "coverage",
           "consistency",
-          "staleness"
+          "staleness",
+          "optimization"
         ],
         "title": "GapFamily",
         "type": "string"
@@ -817,7 +851,12 @@
           "contract_drift",
           "stale_doc",
           "stale_neighborhood",
-          "stale_test"
+          "stale_test",
+          "god_function",
+          "nplus1_query",
+          "security_pattern",
+          "sync_in_async",
+          "missing_pagination"
         ],
         "title": "GapType",
         "type": "string"

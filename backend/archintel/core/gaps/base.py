@@ -25,6 +25,7 @@ class GapContext:
     known_short_names: set[str] = field(default_factory=set)
     max_in_degree: int = 1
     newest_ts: int = 0
+    max_churn: int = 1   # max churn_count seen in this repo (for normalization)
 
     @classmethod
     def build(cls, repo_id: str, chunks: list[Chunk]) -> GapContext:
@@ -32,14 +33,25 @@ class GapContext:
         known = {short_name(c.symbol_path) for c in chunks}
         max_in = max((len(c.called_by) for c in chunks), default=0) or 1
         newest = max((c.last_modified_ts or 0 for c in chunks), default=0)
+        max_churn = max((c.churn_count or 0 for c in chunks), default=0) or 1
         return cls(
             repo_id=repo_id, chunks=chunks, by_id=by_id,
             known_short_names=known, max_in_degree=max_in, newest_ts=newest,
+            max_churn=max_churn,
         )
 
     def impact(self, chunk: Chunk) -> float:
         """Normalized fan-in (0..1) — how depended-upon this chunk is."""
         return round(len(chunk.called_by) / self.max_in_degree, 4)
+
+    def churn_factor(self, chunk: Chunk) -> float:
+        """Normalized commit frequency (0..1). High = frequently changed = higher risk."""
+        if chunk.churn_count is None:
+            return 0.0
+        return round(min(1.0, chunk.churn_count / self.max_churn), 4)
+
+    def line_count(self, chunk: Chunk) -> int:
+        return chunk.end_line - chunk.start_line + 1
 
     def evidence_for(self, chunk: Chunk, related_chunk_id: str | None = None) -> GapEvidence:
         snippet = chunk.code if len(chunk.code) <= 200 else chunk.code[:200] + " …"
@@ -61,6 +73,7 @@ class RawGap:
     confidence: float
     impact: float = 0.0
     recency_factor: float = 0.0
+    churn_factor: float = 0.0   # normalized commit frequency — high = more urgent
     suggestion: str | None = None
     evidence: list[GapEvidence] = field(default_factory=list)
 

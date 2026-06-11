@@ -255,6 +255,7 @@ class ArchIntelEngine:
         if hit is None:
             raise ChunkNotFoundError(chunk_id)
         meta = hit.get("metadata", {}) or {}
+        churn_raw = meta.get("churn_count")
         return ChunkView(
             chunk_id=hit["id"],
             repo_id=repo_id,
@@ -265,6 +266,8 @@ class ArchIntelEngine:
             start_line=int(meta.get("start_line", 0) or 0),
             end_line=int(meta.get("end_line", 0) or 0),
             code=hit.get("document", "") or "",
+            churn_count=int(churn_raw) if churn_raw is not None else None,
+            last_author=meta.get("last_author"),
         )
 
     # ── chat ──

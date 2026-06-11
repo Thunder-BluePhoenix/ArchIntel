@@ -65,6 +65,8 @@ class ChromaStore:
             "content_hash": chunk.content_hash,
             "embedding_model": chunk.embedding_model or "",
             "chunk_version": chunk.chunk_version,
+            "churn_count": chunk.churn_count if chunk.churn_count is not None else -1,
+            "last_author": chunk.last_author or "",
         }
 
     def upsert_chunks(

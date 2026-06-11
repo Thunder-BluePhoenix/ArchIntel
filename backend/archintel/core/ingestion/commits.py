@@ -23,6 +23,8 @@ class CommitInfo:
         self._root = root
         self._enabled = enabled and (root / ".git").exists()
         self._cache: dict[str, tuple[str | None, int | None]] = {}
+        self._author_cache: dict[str, str | None] = {}
+        self._churn_cache: dict[str, int] = {}
 
     def for_file(self, rel_path: str) -> tuple[str | None, int | None]:
         """Return (short_sha, unix_ts) of the last commit touching `rel_path`, or (None, None)."""
@@ -33,6 +35,59 @@ class CommitInfo:
         result = self._git_last_commit(rel_path)
         self._cache[rel_path] = result
         return result
+
+    def for_file_full(self, rel_path: str) -> tuple[str | None, int | None, str | None]:
+        """Return (short_sha, unix_ts, author_email) of the last commit, or (None, None, None)."""
+        if not self._enabled:
+            return (None, None, None)
+        cache_key = f"full:{rel_path}"
+        if cache_key in self._cache:
+            sha, ts = self._cache[cache_key]
+            return (sha, ts, self._author_cache.get(rel_path))
+        try:
+            out = subprocess.run(
+                ["git", "log", "-1", "--format=%h %ct %ae", "--", rel_path],
+                cwd=str(self._root),
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=True,
+            )
+            line = out.stdout.strip()
+            if not line:
+                return (None, None, None)
+            parts = line.split(" ", 2)
+            sha = parts[0] or None
+            ts = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+            author = parts[2].strip() if len(parts) > 2 else None
+            self._cache[rel_path] = (sha, ts)
+            self._author_cache[rel_path] = author
+            return (sha, ts, author)
+        except (subprocess.SubprocessError, OSError, ValueError) as exc:
+            log.warning("commits.full_lookup_failed", file=rel_path, error=str(exc))
+            return (None, None, None)
+
+    def churn_count(self, rel_path: str) -> int | None:
+        """Count commits that have ever touched `rel_path` (cached)."""
+        if not self._enabled:
+            return None
+        if rel_path in self._churn_cache:
+            return self._churn_cache[rel_path]
+        try:
+            out = subprocess.run(
+                ["git", "log", "--follow", "--format=%H", "--", rel_path],
+                cwd=str(self._root),
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=True,
+            )
+            count = len([l for l in out.stdout.strip().splitlines() if l])
+            self._churn_cache[rel_path] = count
+            return count
+        except (subprocess.SubprocessError, OSError, ValueError) as exc:
+            log.warning("commits.churn_failed", file=rel_path, error=str(exc))
+            return None
 
     def _git_last_commit(self, rel_path: str) -> tuple[str | None, int | None]:
         try:

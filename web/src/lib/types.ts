@@ -124,10 +124,12 @@ export interface ChunkView {
   start_line: number;
   end_line: number;
   code: string;
+  churn_count?: number | null;
+  last_author?: string | null;
 }
 
 // ── Gaps (negative retrieval, docs/04 §4.3) ──
-export type GapFamily = "coverage" | "consistency" | "staleness";
+export type GapFamily = "coverage" | "consistency" | "staleness" | "optimization";
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export interface GapEvidence {
@@ -151,6 +153,7 @@ export interface Gap {
   suggestion?: string | null;
   primary_chunk_id: string;
   evidence: GapEvidence[];
+  first_seen_at?: number | null;   // unix timestamp when this gap was first detected
 }
 
 export interface GapsResponse {

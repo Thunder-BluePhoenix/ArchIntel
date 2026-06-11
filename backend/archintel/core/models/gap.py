@@ -22,12 +22,19 @@ class GapType(str, Enum):
     STALE_DOC = "stale_doc"
     STALE_NEIGHBORHOOD = "stale_neighborhood"
     STALE_TEST = "stale_test"
+    # optimization (structural quality)
+    GOD_FUNCTION = "god_function"
+    NPLUS1_QUERY = "nplus1_query"
+    SECURITY_PATTERN = "security_pattern"
+    SYNC_IN_ASYNC = "sync_in_async"
+    MISSING_PAGINATION = "missing_pagination"
 
 
 class GapFamily(str, Enum):
     COVERAGE = "coverage"
     CONSISTENCY = "consistency"
     STALENESS = "staleness"
+    OPTIMIZATION = "optimization"
 
 
 class Severity(str, Enum):
@@ -51,6 +58,11 @@ GAP_FAMILY: dict[GapType, GapFamily] = {
     GapType.STALE_DOC: GapFamily.STALENESS,
     GapType.STALE_NEIGHBORHOOD: GapFamily.STALENESS,
     GapType.STALE_TEST: GapFamily.STALENESS,
+    GapType.GOD_FUNCTION: GapFamily.OPTIMIZATION,
+    GapType.NPLUS1_QUERY: GapFamily.OPTIMIZATION,
+    GapType.SECURITY_PATTERN: GapFamily.OPTIMIZATION,
+    GapType.SYNC_IN_ASYNC: GapFamily.OPTIMIZATION,
+    GapType.MISSING_PAGINATION: GapFamily.OPTIMIZATION,
 }
 
 
@@ -86,6 +98,8 @@ class Gap(BaseModel):
     detector: str = ""
     detector_version: int = 1
     detected_at: int = 0
+    # gap age — how long this gap has existed
+    first_seen_at: int | None = None   # unix timestamp when first detected
 
 
 class GapsResponse(BaseModel):

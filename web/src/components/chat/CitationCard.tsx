@@ -4,10 +4,8 @@ import { useState } from "react";
 
 import { api } from "@/lib/api";
 import { highlightCode } from "@/lib/highlight";
-import type { Citation } from "@/lib/types";
+import type { Citation, ChunkView } from "@/lib/types";
 
-// Clickable citation that resolves to real source lines (Phase 2 exit criterion). Expanding
-// fetches the chunk via GET /chunks and renders it shiki-highlighted (docs/25 §2).
 export function CitationCard({
   citation,
   index,
@@ -19,6 +17,7 @@ export function CitationCard({
 }) {
   const [open, setOpen] = useState(false);
   const [html, setHtml] = useState<string | null>(null);
+  const [chunk, setChunk] = useState<ChunkView | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,8 +30,9 @@ export function CitationCard({
       setLoading(true);
       setError(null);
       try {
-        const chunk = await api.getChunk(citation.repo_id ?? repoId, citation.chunk_id);
-        setHtml(await highlightCode(chunk.code, chunk.language));
+        const c = await api.getChunk(citation.repo_id ?? repoId, citation.chunk_id);
+        setChunk(c);
+        setHtml(await highlightCode(c.code, c.language));
       } catch {
         setError("Could not load source.");
       } finally {
@@ -40,6 +40,8 @@ export function CitationCard({
       }
     }
   }
+
+  const highChurn = chunk?.churn_count != null && chunk.churn_count > 10;
 
   return (
     <div className="rounded-md border border-neutral-800 bg-neutral-900/60 text-xs">
@@ -69,10 +71,24 @@ export function CitationCard({
           {loading && <p className="text-neutral-500">Loading source…</p>}
           {error && <p className="text-red-400">{error}</p>}
           {html && (
-            <div
-              className="overflow-x-auto rounded [&_pre]:!bg-transparent [&_pre]:p-0 [&_pre]:text-[11px]"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
+            <>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {highChurn && (
+                  <span className="rounded border border-orange-800/30 bg-orange-950/60 px-1.5 py-0.5 text-[10px] text-orange-400">
+                    🔥 {chunk!.churn_count} commits — high churn
+                  </span>
+                )}
+                {chunk?.last_author && (
+                  <span className="text-[10px] text-neutral-600">
+                    last author: {chunk.last_author}
+                  </span>
+                )}
+              </div>
+              <div
+                className="overflow-x-auto rounded [&_pre]:!bg-transparent [&_pre]:p-0 [&_pre]:text-[11px]"
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+            </>
           )}
         </div>
       )}

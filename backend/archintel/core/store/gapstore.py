@@ -1,7 +1,8 @@
 """SQLite gap store (docs/02 §2.6, docs/04 §4.8).
 
 Materialized Gap records per repo, with filter/sort/paging for GET /repo-gaps. Replaced
-wholesale on (re)index. Shares the SQLite file with the registry + graph store; WAL mode.
+wholesale on (re)index, but `first_seen_at` is preserved across runs so gap age is tracked.
+Shares the SQLite file with the registry + graph store; WAL mode.
 """
 
 from __future__ import annotations
@@ -32,7 +33,8 @@ CREATE TABLE IF NOT EXISTS gaps (
     confidence        REAL NOT NULL DEFAULT 0,
     detector          TEXT NOT NULL DEFAULT '',
     detector_version  INTEGER NOT NULL DEFAULT 1,
-    detected_at       INTEGER NOT NULL DEFAULT 0
+    detected_at       INTEGER NOT NULL DEFAULT 0,
+    first_seen_at     INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_gaps_repo ON gaps(repo_id);
 CREATE INDEX IF NOT EXISTS idx_gaps_repo_family ON gaps(repo_id, family);
@@ -45,6 +47,10 @@ CREATE TABLE IF NOT EXISTS gap_runs (
     gap_count      INTEGER NOT NULL DEFAULT 0
 );
 """
+
+_SELF_HEAL = [
+    "ALTER TABLE gaps ADD COLUMN first_seen_at INTEGER",
+]
 
 _SEVERITY_RANK = {
     Severity.INFO: 0, Severity.LOW: 1, Severity.MEDIUM: 2,
@@ -71,23 +77,41 @@ class GapStore:
         with self._connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
+            for stmt in _SELF_HEAL:
+                try:
+                    conn.execute(stmt)
+                except sqlite3.OperationalError:
+                    pass  # column already exists
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self._path, timeout=30)
         conn.row_factory = sqlite3.Row
         return conn
 
+    def get_prior_first_seen(self, repo_id: str) -> dict[str, int]:
+        """Return {gap_id: first_seen_at} for all existing gaps of this repo."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT gap_id, first_seen_at FROM gaps WHERE repo_id=? AND first_seen_at IS NOT NULL",
+                (repo_id,),
+            ).fetchall()
+        return {r["gap_id"]: r["first_seen_at"] for r in rows}
+
     def replace_repo(
         self, repo_id: str, gaps: list[Gap], *, computed_at: int, commit_sha: str | None
     ) -> None:
-        """Atomically replace a repo's gaps + record the run (freshness, docs/09 §9.5)."""
+        """Atomically replace a repo's gaps + record the run (freshness, docs/09 §9.5).
+
+        Preserves `first_seen_at` for gap_ids that already existed so gap age accumulates.
+        """
         with self._connect() as conn:
             conn.execute("DELETE FROM gaps WHERE repo_id=?", (repo_id,))
             conn.executemany(
                 """INSERT INTO gaps (gap_id, repo_id, type, family, severity, score, title,
                        detail, suggestion, primary_chunk_id, evidence_json, type_weight,
-                       impact, recency_factor, confidence, detector, detector_version, detected_at)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       impact, recency_factor, confidence, detector, detector_version,
+                       detected_at, first_seen_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 [
                     (
                         g.gap_id, repo_id, g.type.value, g.family.value, g.severity.value,
@@ -95,6 +119,7 @@ class GapStore:
                         json.dumps([e.model_dump() for e in g.evidence]),
                         g.type_weight, g.impact, g.recency_factor, g.confidence,
                         g.detector, g.detector_version, g.detected_at,
+                        g.first_seen_at,
                     )
                     for g in gaps
                 ],
@@ -160,6 +185,9 @@ class GapStore:
             rows.sort(key=lambda g: (-_SEVERITY_RANK[g.severity], -g.score))
         elif sort == "recency":
             rows.sort(key=lambda g: -g.recency_factor)
+        elif sort == "age":
+            # oldest first — longest-lived gaps float to top
+            rows.sort(key=lambda g: (g.first_seen_at or g.detected_at))
         else:
             rows.sort(key=lambda g: -g.score)
         total = len(rows)
@@ -192,6 +220,7 @@ class GapStore:
 
     @staticmethod
     def _row_to_gap(r: sqlite3.Row) -> Gap:
+        keys = r.keys()
         return Gap(
             gap_id=r["gap_id"], repo_id=r["repo_id"], type=GapType(r["type"]),
             family=GapFamily(r["family"]), severity=Severity(r["severity"]), score=r["score"],
@@ -201,4 +230,5 @@ class GapStore:
             type_weight=r["type_weight"], impact=r["impact"], recency_factor=r["recency_factor"],
             confidence=r["confidence"], detector=r["detector"],
             detector_version=r["detector_version"], detected_at=r["detected_at"],
+            first_seen_at=r["first_seen_at"] if "first_seen_at" in keys else None,
         )

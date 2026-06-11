@@ -19,3 +19,5 @@ class ChunkView(BaseModel):
     start_line: int
     end_line: int
     code: str
+    churn_count: int | None = None
+    last_author: str | None = None

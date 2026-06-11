@@ -3,6 +3,9 @@
 Combines a RawGap's components into a 0..1 score and a Severity. Exported, high-impact code
 pushes severity up. `type_weight` reflects how actionable/serious a gap type is; heuristic
 types are weighted lower (and detectors give them lower confidence).
+
+churn_factor: a post-scoring multiplier. High-churn code with a gap is more urgent because
+the gap is exposed to more change surface — scale base score up by up to 40%.
 """
 
 from __future__ import annotations
@@ -26,22 +29,33 @@ TYPE_WEIGHTS: dict[GapType, float] = {
     GapType.STALE_DOC: 0.55,
     GapType.STALE_NEIGHBORHOOD: 0.45,
     GapType.STALE_TEST: 0.5,
+    # optimization layer
+    GapType.SECURITY_PATTERN: 0.95,
+    GapType.NPLUS1_QUERY: 0.80,
+    GapType.SYNC_IN_ASYNC: 0.75,
+    GapType.GOD_FUNCTION: 0.60,
+    GapType.MISSING_PAGINATION: 0.65,
 }
 
 # Score = weighted blend of type weight, impact (centrality), recency, detector confidence.
 W_TYPE, W_IMPACT, W_RECENCY, W_CONF = 0.30, 0.30, 0.15, 0.25
+# Churn boost: multiply final score by (1 + CHURN_BOOST_MAX * churn_factor).
+# A file touched 50+ times with a gap is more urgent than one touched once.
+CHURN_BOOST_MAX = 0.40
 
 
 def score(raw: RawGap) -> float:
-    """Combine RawGap components into a 0..1 score."""
+    """Combine RawGap components into a 0..1 score, boosted by churn frequency."""
     tw = TYPE_WEIGHTS.get(raw.type, 0.5)
-    s = (
+    base = (
         W_TYPE * tw
         + W_IMPACT * raw.impact
         + W_RECENCY * raw.recency_factor
         + W_CONF * raw.confidence
     )
-    return round(max(0.0, min(1.0, s)), 4)
+    # Churn multiplier: high-churn files with gaps are more urgent
+    boosted = base * (1.0 + CHURN_BOOST_MAX * raw.churn_factor)
+    return round(max(0.0, min(1.0, boosted)), 4)
 
 
 def bucket_severity(s: float) -> Severity:
@@ -64,10 +78,13 @@ def _gap_id(repo_id: str, raw: RawGap, detector_version: int) -> str:
 
 
 def to_gap(
-    repo_id: str, raw: RawGap, detector: str, version: int, *, now: int | None = None
+    repo_id: str, raw: RawGap, detector: str, version: int, *,
+    now: int | None = None,
+    first_seen_at: int | None = None,
 ) -> Gap:
     """Finalize a RawGap into a scored, severity-bucketed Gap."""
     s = score(raw)
+    ts = now if now is not None else int(time.time())
     return Gap(
         gap_id=_gap_id(repo_id, raw, version),
         repo_id=repo_id,
@@ -86,13 +103,31 @@ def to_gap(
         confidence=raw.confidence,
         detector=detector,
         detector_version=version,
-        detected_at=now if now is not None else int(time.time()),
+        detected_at=ts,
+        first_seen_at=first_seen_at if first_seen_at is not None else ts,
     )
 
 
-def finalize(repo_id: str, raws: list[tuple[RawGap, str, int]]) -> list[Gap]:
-    """Turn (raw, detector_name, version) tuples into ranked Gaps (score desc)."""
-    gaps = [to_gap(repo_id, raw, name, ver) for raw, name, ver in raws]
+def finalize(
+    repo_id: str,
+    raws: list[tuple[RawGap, str, int]],
+    *,
+    prior_first_seen: dict[str, int] | None = None,
+) -> list[Gap]:
+    """Turn (raw, detector_name, version) tuples into ranked Gaps.
+
+    `prior_first_seen` maps gap_id → original first_seen_at so persistent gaps keep their age.
+    """
+    prior = prior_first_seen or {}
+    now = int(time.time())
+    gaps = [
+        to_gap(
+            repo_id, raw, name, ver,
+            now=now,
+            first_seen_at=prior.get(_gap_id(repo_id, raw, ver)),
+        )
+        for raw, name, ver in raws
+    ]
     return sorted(gaps, key=lambda g: -g.score)
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from archintel.core.gaps import consistency, coverage, staleness
+from archintel.core.gaps import consistency, coverage, optimization, staleness
 from archintel.core.gaps.base import GapContext, GapDetector
 from archintel.core.gaps.scorer import finalize
 from archintel.core.models.chunk import Chunk
@@ -10,21 +10,32 @@ from archintel.core.models.gap import Gap
 
 
 def default_detectors() -> list[GapDetector]:
-    """The full Phase-3 detector set across all three families."""
-    return [*coverage.detectors(), *consistency.detectors(), *staleness.detectors()]
+    """The full detector set across all four families."""
+    return [
+        *coverage.detectors(),
+        *consistency.detectors(),
+        *staleness.detectors(),
+        *optimization.detectors(),
+    ]
 
 
 def run_detectors(
-    repo_id: str, chunks: list[Chunk], detectors: list[GapDetector] | None = None
+    repo_id: str,
+    chunks: list[Chunk],
+    detectors: list[GapDetector] | None = None,
+    prior_first_seen: dict[str, int] | None = None,
 ) -> list[Gap]:
-    """Run detectors over the repo's chunks → ranked, scored, deduped Gaps."""
+    """Run detectors over the repo's chunks → ranked, scored, deduped Gaps.
+
+    `prior_first_seen` maps gap_id → original first_seen_at so persistent gaps keep their age.
+    """
     dets = detectors if detectors is not None else default_detectors()
     ctx = GapContext.build(repo_id, chunks)
     raws: list[tuple] = []
     for det in dets:
         for raw in det.detect(ctx):
             raws.append((raw, det.name, det.version))
-    gaps = finalize(repo_id, raws)
+    gaps = finalize(repo_id, raws, prior_first_seen=prior_first_seen)
     # Dedupe by gap_id (type + primary chunk + version), keep highest score.
     best: dict[str, Gap] = {}
     for g in gaps:

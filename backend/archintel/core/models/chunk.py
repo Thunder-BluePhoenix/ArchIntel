@@ -66,3 +66,6 @@ class Chunk(BaseModel):
     last_modified_ts: int | None = None
     embedding_model: str | None = None
     chunk_version: int = 1
+    # ── git enrichment (historical layer) ──
+    churn_count: int | None = None   # commits touching this file
+    last_author: str | None = None   # email of last committer

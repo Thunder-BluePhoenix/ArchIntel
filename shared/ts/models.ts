@@ -70,6 +70,8 @@ export interface Chunk {
   last_modified_ts?: number | null;
   embedding_model?: string | null;
   chunk_version?: number;
+  churn_count?: number | null;
+  last_author?: string | null;
 }
 
 export interface ChunkQualityMetrics {
@@ -106,6 +108,8 @@ export interface ChunkView {
   start_line: number;
   end_line: number;
   code: string;
+  churn_count?: number | null;
+  last_author?: string | null;
 }
 
 export interface Citation {
@@ -228,6 +232,7 @@ export interface Gap {
   detector?: string;
   detector_version?: number;
   detected_at?: number;
+  first_seen_at?: number | null;
 }
 
 export interface GapDelta {
@@ -244,9 +249,9 @@ export interface GapEvidence {
   related_chunk_id?: string | null;
 }
 
-export type GapFamily = "coverage" | "consistency" | "staleness";
+export type GapFamily = "coverage" | "consistency" | "staleness" | "optimization";
 
-export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test";
+export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test" | "god_function" | "nplus1_query" | "security_pattern" | "sync_in_async" | "missing_pagination";
 
 export interface GapsResponse {
   repo_id: string;
