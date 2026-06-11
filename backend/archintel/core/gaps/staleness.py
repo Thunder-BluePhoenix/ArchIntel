@@ -116,5 +116,108 @@ class StaleTestDetector:
         return out
 
 
+_BUS_FACTOR_MIN_CHUNKS = 4   # only flag modules with enough chunks to matter
+_ORPHAN_AGE_SECONDS = 2 * 365 * 24 * 3600   # 2 years with no touch = orphan risk
+
+
+class BusFactorDetector:
+    """Flag modules where a single author owns all the code — leaving a knowledge cliff."""
+
+    name = "staleness.bus_factor_risk"
+    family = GapFamily.STALENESS
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        # Group chunks by directory (module)
+        by_module: dict[str, list] = {}
+        for c in ctx.chunks:
+            module = c.file.rsplit("/", 1)[0] if "/" in c.file else c.file
+            by_module.setdefault(module, []).append(c)
+
+        out: list[RawGap] = []
+        for module, chunks in by_module.items():
+            if len(chunks) < _BUS_FACTOR_MIN_CHUNKS:
+                continue
+            authors = {c.last_author for c in chunks if c.last_author}
+            if len(authors) != 1:
+                continue  # multiple authors = healthy
+            sole_author = next(iter(authors))
+            # Pick the highest-impact chunk as anchor
+            anchor = max(chunks, key=lambda c: len(c.called_by))
+            out.append(RawGap(
+                type=GapType.BUS_FACTOR_RISK,
+                primary_chunk_id=anchor.chunk_id,
+                title=f"`{module}` has bus factor 1 (sole author: {sole_author})",
+                detail=(
+                    f"All {len(chunks)} chunks in `{module}` were last touched by "
+                    f"a single author ({sole_author}). If they leave, this module "
+                    "becomes orphaned knowledge."
+                ),
+                suggestion=(
+                    f"Ensure another team member reviews or contributes to `{module}`. "
+                    "Add documentation to reduce the knowledge concentration risk."
+                ),
+                confidence=0.75,
+                impact=ctx.impact(anchor),
+                churn_factor=ctx.churn_factor(anchor),
+                evidence=[ctx.evidence_for(anchor)],
+            ))
+        return out
+
+
+class OrphanAuthorDetector:
+    """Flag high-centrality chunks not touched in 2+ years — likely forgotten/unmaintained."""
+
+    name = "staleness.orphan_author"
+    family = GapFamily.STALENESS
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        if ctx.newest_ts == 0:
+            return []
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in (ChunkType.FUNCTION, ChunkType.METHOD):
+                continue
+            if not c.is_exported:
+                continue
+            if c.last_modified_ts is None:
+                continue
+            age = ctx.newest_ts - c.last_modified_ts
+            if age < _ORPHAN_AGE_SECONDS:
+                continue
+            impact = len(c.called_by)
+            if impact < 2:
+                continue  # low-use old code is just legacy, not risky
+            years = age / (365 * 24 * 3600)
+            author_note = f" (last author: {c.last_author})" if c.last_author else ""
+            out.append(RawGap(
+                type=GapType.ORPHAN_AUTHOR,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` untouched for {years:.1f} years with {impact} callers",
+                detail=(
+                    f"`{c.symbol_path}` hasn't been modified in {years:.1f} years"
+                    f"{author_note}, yet has {impact} active callers. "
+                    "It may be functionally orphaned — no one owns it but code depends on it."
+                ),
+                suggestion=(
+                    f"Review `{c.symbol_path}`: add an owner in CODEOWNERS, "
+                    "update documentation, and verify behavior is still correct."
+                ),
+                confidence=0.65,
+                impact=ctx.impact(c),
+                recency_factor=_recency_factor(age),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
 def detectors() -> list:
-    return [StaleNeighborhoodDetector(), StaleDocDetector(), StaleTestDetector()]
+    return [
+        StaleNeighborhoodDetector(),
+        StaleDocDetector(),
+        StaleTestDetector(),
+        BusFactorDetector(),
+        OrphanAuthorDetector(),
+    ]

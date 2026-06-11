@@ -87,6 +87,7 @@ class ChatOrchestrator:
             history=[m.model_dump() for m in req.history],
             gap_context_block=gap_block,
             hole_note=hole_note,
+            commit_snippets=ctx.commit_snippets,
         )
         hole_out: HoleSignalOut | None = None
         if ctx.hole_signal is not None:

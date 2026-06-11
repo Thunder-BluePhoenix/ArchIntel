@@ -1,6 +1,6 @@
 "use client";
 
-const FAMILIES = ["", "coverage", "consistency", "staleness", "optimization"];
+const FAMILIES = ["", "coverage", "consistency", "staleness", "optimization", "infrastructure"];
 const SEVERITIES = ["", "low", "medium", "high", "critical"];
 
 export function GapFilters({

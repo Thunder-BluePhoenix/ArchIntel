@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from archintel.core.gaps import consistency, coverage, optimization, staleness
+from archintel.core.gaps import consistency, coverage, infrastructure, optimization, staleness
 from archintel.core.gaps.base import GapContext, GapDetector
 from archintel.core.gaps.scorer import finalize
 from archintel.core.models.chunk import Chunk
@@ -16,6 +16,7 @@ def default_detectors() -> list[GapDetector]:
         *consistency.detectors(),
         *staleness.detectors(),
         *optimization.detectors(),
+        *infrastructure.detectors(),
     ]
 
 

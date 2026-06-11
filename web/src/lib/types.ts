@@ -129,7 +129,7 @@ export interface ChunkView {
 }
 
 // ── Gaps (negative retrieval, docs/04 §4.3) ──
-export type GapFamily = "coverage" | "consistency" | "staleness" | "optimization";
+export type GapFamily = "coverage" | "consistency" | "staleness" | "optimization" | "infrastructure";
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export interface GapEvidence {

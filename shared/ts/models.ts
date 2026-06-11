@@ -249,9 +249,9 @@ export interface GapEvidence {
   related_chunk_id?: string | null;
 }
 
-export type GapFamily = "coverage" | "consistency" | "staleness" | "optimization";
+export type GapFamily = "coverage" | "consistency" | "staleness" | "infrastructure" | "optimization";
 
-export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test" | "god_function" | "nplus1_query" | "security_pattern" | "sync_in_async" | "missing_pagination";
+export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "feature_flag_dead" | "unused_import" | "rate_limit_missing" | "missing_rollback" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test" | "bus_factor_risk" | "orphan_author" | "auth_missing" | "missing_health_check" | "missing_logging" | "env_var_undocumented" | "god_function" | "nplus1_query" | "security_pattern" | "sync_in_async" | "missing_pagination" | "deep_nesting" | "duplicate_logic" | "missing_cache" | "missing_idempotency";
 
 export interface GapsResponse {
   repo_id: string;

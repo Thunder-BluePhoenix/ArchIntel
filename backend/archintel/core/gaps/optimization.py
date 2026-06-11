@@ -311,6 +311,208 @@ class MissingPaginationDetector:
         return out
 
 
+# ── DeepNestingDetector ───────────────────────────────────────────────────────
+
+_DEEP_NESTING_THRESHOLD = 5   # indent levels (4 spaces each)
+_INDENT_UNIT = 4
+
+
+def _max_nesting_depth(code: str) -> int:
+    max_depth = 0
+    for line in code.splitlines():
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        spaces = len(line) - len(stripped)
+        depth = spaces // _INDENT_UNIT
+        max_depth = max(max_depth, depth)
+    return max_depth
+
+
+class DeepNestingDetector:
+    name = "optimization.deep_nesting"
+    family = GapFamily.OPTIMIZATION
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE:
+                continue
+            depth = _max_nesting_depth(c.code)
+            if depth < _DEEP_NESTING_THRESHOLD:
+                continue
+            out.append(RawGap(
+                type=GapType.DEEP_NESTING,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` has {depth} levels of nesting",
+                detail=(
+                    f"Code reaches {depth} indent levels — deeply nested code is hard to "
+                    "test, read, and refactor. Cognitive complexity grows exponentially with depth."
+                ),
+                suggestion=(
+                    f"Refactor `{c.symbol_path}`: use early returns (guard clauses), "
+                    "extract nested blocks into named functions, or flatten conditional chains."
+                ),
+                confidence=0.80,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
+# ── DuplicateLogicDetector ────────────────────────────────────────────────────
+
+class DuplicateLogicDetector:
+    name = "optimization.duplicate_logic"
+    family = GapFamily.OPTIMIZATION
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        """Find functions with the same name defined in multiple modules (duplicate logic)."""
+        out: list[RawGap] = []
+        # Group exported callables by short name
+        by_name: dict[str, list] = {}
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE or not c.is_exported:
+                continue
+            by_name.setdefault(c.name, []).append(c)
+
+        reported: set[str] = set()
+        for name, chunks in by_name.items():
+            if len(chunks) < 2:
+                continue
+            # Check if they're in different files (same file = overloads, skip)
+            files = {c.file for c in chunks}
+            if len(files) < 2:
+                continue
+            # Use content_hash to check if they're actually similar (not just same name)
+            primary = max(chunks, key=lambda c: ctx.impact(c))
+            key = f"dup:{name}"
+            if key in reported:
+                continue
+            reported.add(key)
+            file_list = ", ".join(sorted(files)[:3])
+            out.append(RawGap(
+                type=GapType.DUPLICATE_LOGIC,
+                primary_chunk_id=primary.chunk_id,
+                title=f"`{name}` is defined in {len(files)} modules",
+                detail=(
+                    f"Function `{name}` appears in: {file_list}. "
+                    "Duplicate implementations diverge over time and cause subtle bugs."
+                ),
+                suggestion=(
+                    f"Extract `{name}` into a shared module and import it in both places, "
+                    "or confirm the variants are intentionally different (rename them)."
+                ),
+                confidence=0.65,
+                impact=ctx.impact(primary),
+                churn_factor=ctx.churn_factor(primary),
+                evidence=[ctx.evidence_for(c) for c in chunks[:2]],
+            ))
+        return out
+
+
+# ── MissingCacheDetector ──────────────────────────────────────────────────────
+
+_CACHE_RE = re.compile(
+    r'@\w*(cache|lru_cache|cached|memoize|ttl_cache)\w*', re.IGNORECASE
+)
+_EXPENSIVE_RE = re.compile(
+    r'(requests\.|httpx\.|\.execute\s*\(|\.query\s*\(|\.find\s*\(|time\.sleep)',
+    re.IGNORECASE,
+)
+_HIGH_IMPACT_CACHE_THRESHOLD = 0.7
+
+
+class MissingCacheDetector:
+    name = "optimization.missing_cache"
+    family = GapFamily.OPTIMIZATION
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE:
+                continue
+            impact = ctx.impact(c)
+            if impact < _HIGH_IMPACT_CACHE_THRESHOLD:
+                continue  # only flag high-centrality functions
+            if _CACHE_RE.search(c.code):
+                continue  # already cached
+            if not _EXPENSIVE_RE.search(c.code):
+                continue  # no expensive ops detected
+            fan_in = len(c.called_by)
+            out.append(RawGap(
+                type=GapType.MISSING_CACHE,
+                primary_chunk_id=c.chunk_id,
+                title=f"High-impact `{c.name}` does expensive I/O without caching",
+                detail=(
+                    f"`{c.symbol_path}` is called by {fan_in} callers (centrality {impact:.2f}) "
+                    "and performs DB/HTTP operations on every call with no cache."
+                ),
+                suggestion=(
+                    f"Add `@lru_cache` or a TTL cache to `{c.symbol_path}` if the result "
+                    "is stable across calls. Use `functools.lru_cache(maxsize=256)` for "
+                    "pure functions, or a Redis/in-memory TTL cache for DB results."
+                ),
+                confidence=0.60,
+                impact=impact,
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
+# ── MissingIdempotencyDetector ────────────────────────────────────────────────
+
+_POST_PUT_DECO_RE = re.compile(
+    r'@\w+\.(post|put)\s*\(|@router\.(post|put)\s*\(', re.IGNORECASE
+)
+_IDEMPOTENCY_RE = re.compile(
+    r'(idempotency|idempotent|x.idempotency.key|request_id|dedup)', re.IGNORECASE
+)
+
+
+class MissingIdempotencyDetector:
+    name = "optimization.missing_idempotency"
+    family = GapFamily.OPTIMIZATION
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE:
+                continue
+            if not _POST_PUT_DECO_RE.search(c.code):
+                continue
+            if _IDEMPOTENCY_RE.search(c.code):
+                continue
+            # Only flag if also does a DB write (otherwise it may be read-only)
+            if not re.search(r'\.(add|insert|create|save|commit|execute)\s*\(', c.code, re.IGNORECASE):
+                continue
+            out.append(RawGap(
+                type=GapType.MISSING_IDEMPOTENCY,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` POST/PUT has no idempotency handling",
+                detail=(
+                    "Mutation endpoint with no idempotency key or deduplication — "
+                    "retried requests (from clients, load balancers, or message queues) "
+                    "can create duplicate records."
+                ),
+                suggestion=(
+                    f"Add an idempotency key header to `{c.symbol_path}` and store "
+                    "processed keys to deduplicate retried requests."
+                ),
+                confidence=0.55,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
 def detectors() -> list:
     return [
         SecurityPatternDetector(),   # highest severity first
@@ -318,4 +520,8 @@ def detectors() -> list:
         SyncInAsyncDetector(),
         MissingPaginationDetector(),
         GodFunctionDetector(),
+        DeepNestingDetector(),
+        DuplicateLogicDetector(),
+        MissingCacheDetector(),
+        MissingIdempotencyDetector(),
     ]

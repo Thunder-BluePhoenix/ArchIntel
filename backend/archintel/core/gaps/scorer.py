@@ -29,12 +29,29 @@ TYPE_WEIGHTS: dict[GapType, float] = {
     GapType.STALE_DOC: 0.55,
     GapType.STALE_NEIGHBORHOOD: 0.45,
     GapType.STALE_TEST: 0.5,
+    # coverage additions
+    GapType.FEATURE_FLAG_DEAD: 0.45,
+    GapType.UNUSED_IMPORT: 0.35,
+    GapType.RATE_LIMIT_MISSING: 0.75,
+    GapType.MISSING_ROLLBACK: 0.80,
+    # staleness additions
+    GapType.BUS_FACTOR_RISK: 0.70,
+    GapType.ORPHAN_AUTHOR: 0.55,
+    # infrastructure
+    GapType.AUTH_MISSING: 0.95,
+    GapType.MISSING_HEALTH_CHECK: 0.65,
+    GapType.MISSING_LOGGING: 0.55,
+    GapType.ENV_VAR_UNDOCUMENTED: 0.60,
     # optimization layer
     GapType.SECURITY_PATTERN: 0.95,
     GapType.NPLUS1_QUERY: 0.80,
     GapType.SYNC_IN_ASYNC: 0.75,
     GapType.GOD_FUNCTION: 0.60,
     GapType.MISSING_PAGINATION: 0.65,
+    GapType.DEEP_NESTING: 0.55,
+    GapType.DUPLICATE_LOGIC: 0.60,
+    GapType.MISSING_CACHE: 0.65,
+    GapType.MISSING_IDEMPOTENCY: 0.70,
 }
 
 # Score = weighted blend of type weight, impact (centrality), recency, detector confidence.

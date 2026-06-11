@@ -117,10 +117,173 @@ class NoErrorHandlingDetector:
         return out
 
 
+_RATE_LIMIT_RE = re.compile(
+    r'@\w*(rate_limit|throttle|ratelimit|limiter)\w*\s*[\(\n]', re.IGNORECASE
+)
+_ROUTE_DECO_RE = re.compile(
+    r'@\w+\.(get|post|put|delete|patch)\s*\(', re.IGNORECASE
+)
+_FASTAPI_ROUTE_RE = re.compile(
+    r'@router\.(get|post|put|delete|patch)\s*\(', re.IGNORECASE
+)
+_DB_WRITE_RE = re.compile(
+    r'\.(execute\s*\(\s*["\']?\s*(INSERT|UPDATE|DELETE)|add\s*\(|delete\s*\(|commit\s*\()',
+    re.IGNORECASE,
+)
+_TXN_RE = re.compile(
+    r'(with\s+\w+.*?:\s|session\.begin\s*\(|db\.begin\s*\(|BEGIN\b|transaction\s*\()',
+    re.IGNORECASE,
+)
+_FLAG_ASSIGN_RE = re.compile(
+    r'\b([A-Z_]{3,}(?:_ENABLED|_FLAG|_FEATURE|_ACTIVE))\s*=\s*(True|False|0|1)\b'
+)
+_ENV_GET_RE = re.compile(r'os\.getenv\s*\(\s*["\']([A-Z_][A-Z0-9_]+)["\']')
+_IMPORT_RE = re.compile(r'^(?:import\s+(\S+)|from\s+\S+\s+import\s+(.+))$', re.MULTILINE)
+
+
+class RateLimitDetector:
+    name = "coverage.rate_limit_missing"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE:
+                continue
+            is_route = bool(_ROUTE_DECO_RE.search(c.code) or _FASTAPI_ROUTE_RE.search(c.code))
+            if not is_route:
+                continue
+            if _RATE_LIMIT_RE.search(c.code):
+                continue
+            out.append(RawGap(
+                type=GapType.RATE_LIMIT_MISSING,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` route has no rate limiting",
+                detail="Public endpoint with no rate-limit decorator — susceptible to abuse and DoS.",
+                suggestion=(
+                    f"Add a rate-limit decorator to `{c.symbol_path}` "
+                    "(e.g. slowapi, flask-limiter, or a custom middleware)."
+                ),
+                confidence=0.60,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
+class MissingRollbackDetector:
+    name = "coverage.missing_rollback"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type not in _CALLABLE:
+                continue
+            if not _DB_WRITE_RE.search(c.code):
+                continue
+            if _TXN_RE.search(c.code) or _TRY_RE.search(c.code):
+                continue
+            out.append(RawGap(
+                type=GapType.MISSING_ROLLBACK,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` writes to DB without transaction or error handling",
+                detail="DB write operation detected outside a transaction context and without try/except.",
+                suggestion=(
+                    f"Wrap the writes in `{c.symbol_path}` in a transaction block "
+                    "so partial failures are rolled back automatically."
+                ),
+                confidence=0.55,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
+class FeatureFlagDeadDetector:
+    name = "coverage.feature_flag_dead"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        """Flags that are hardcoded to one value everywhere in the repo."""
+        # Collect all flag assignments across chunks
+        flag_values: dict[str, set[str]] = {}
+        flag_chunk: dict[str, str] = {}
+        for c in ctx.chunks:
+            for m in _FLAG_ASSIGN_RE.finditer(c.code):
+                name, val = m.group(1), m.group(2)
+                flag_values.setdefault(name, set()).add(val)
+                flag_chunk.setdefault(name, c.chunk_id)
+
+        out: list[RawGap] = []
+        for flag_name, vals in flag_values.items():
+            if len(vals) != 1:
+                continue  # multiple values seen → active flag
+            cid = flag_chunk[flag_name]
+            chunk = ctx.by_id.get(cid)
+            if chunk is None:
+                continue
+            val = next(iter(vals))
+            out.append(RawGap(
+                type=GapType.FEATURE_FLAG_DEAD,
+                primary_chunk_id=cid,
+                title=f"Feature flag `{flag_name}` is hardcoded to `{val}`",
+                detail=f"`{flag_name}` always evaluates to `{val}` — the other branch is dead code.",
+                suggestion=f"Remove `{flag_name}` and its dead branch, or make it runtime-configurable.",
+                confidence=0.65,
+                impact=ctx.impact(chunk),
+                churn_factor=ctx.churn_factor(chunk),
+                evidence=[ctx.evidence_for(chunk)],
+            ))
+        return out
+
+
+class UnusedImportDetector:
+    name = "coverage.unused_import"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if not c.imports:
+                continue
+            # crude check: each imported name should appear in code beyond the import line
+            code_body = "\n".join(
+                ln for ln in c.code.splitlines()
+                if not ln.strip().startswith(("import ", "from "))
+            )
+            for imp in c.imports:
+                # get the leaf name (e.g. "os.path" → "path", "typing.List" → "List")
+                leaf = imp.rsplit(".", 1)[-1].split(" as ")[-1].strip()
+                if leaf and leaf not in code_body:
+                    out.append(RawGap(
+                        type=GapType.UNUSED_IMPORT,
+                        primary_chunk_id=c.chunk_id,
+                        title=f"`{c.name}` imports `{leaf}` but never uses it",
+                        detail=f"Import `{imp}` is present but `{leaf}` does not appear in the function body.",
+                        suggestion=f"Remove the unused import `{imp}` from `{c.symbol_path}`.",
+                        confidence=0.55,
+                        impact=0.0,
+                        churn_factor=ctx.churn_factor(c),
+                        evidence=[ctx.evidence_for(c)],
+                    ))
+        return out
+
+
 def detectors() -> list:
     return [
         UntestedDetector(),
         UndocumentedDetector(),
         OrphanDetector(),
         NoErrorHandlingDetector(),
+        RateLimitDetector(),
+        MissingRollbackDetector(),
+        FeatureFlagDeadDetector(),
+        UnusedImportDetector(),
     ]

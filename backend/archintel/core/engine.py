@@ -16,6 +16,7 @@ from archintel.core.graph.store import GraphStore
 from archintel.core.health.report import build_health_report
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
+from archintel.core.ingestion.history import CommitHistoryStore
 from archintel.core.ingestion.pipeline import IngestionPipeline
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunk import Chunk
@@ -103,11 +104,13 @@ class ArchIntelEngine:
             notify_webhook_url=settings.notify_webhook_url,
             health_notify_delta=settings.health_notify_delta,
         )
+        self._history_store = CommitHistoryStore(settings.sqlite_path)
         self._retriever = Retriever(
             self.chroma, self.embedder, self.graph,
             hole_hard_threshold=settings.hole_hard_threshold,
             hole_soft_threshold=settings.hole_soft_threshold,
             hole_flatness_eps=settings.hole_flatness_eps,
+            history_store=self._history_store,
         )
         self._chat = ChatOrchestrator(
             self._retriever, self.llm, self.gaps_store,

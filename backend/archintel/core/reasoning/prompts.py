@@ -41,7 +41,7 @@ Repository: {repo_name} @ {commit_sha}
 ────────────────────────── CODE CONTEXT (retrieved source) ──────────────────────────
 {chunks_block}
 ──────────────────────────────────────────────────────────────────────────────────────
-{gap_context_block}{hole_note_block}
+{gap_context_block}{commit_context_block}{hole_note_block}
 Question: {question}
 
 Answer the question using only the context above. Cite chunks with [chunk:<id>].
@@ -63,6 +63,16 @@ def render_history(history: list[dict[str, str]], max_turns: int = 6) -> str:
     return "\n".join(lines)
 
 
+def render_commit_context(snippets: list[str]) -> str:
+    """Render commit history snippets as a labeled block, or empty string."""
+    if not snippets:
+        return ""
+    lines = ["", "── COMMIT HISTORY (related commits from git log) ─────────────────────────────"]
+    lines.extend(f"  {s}" for s in snippets)
+    lines.append("──────────────────────────────────────────────────────────────────────────────")
+    return "\n".join(lines) + "\n"
+
+
 def build_chat_prompt(
     *,
     repo_name: str,
@@ -72,9 +82,11 @@ def build_chat_prompt(
     history: list[dict[str, str]] | None = None,
     gap_context_block: str = "",
     hole_note: str = "",
+    commit_snippets: list[str] | None = None,
 ) -> str:
-    """Assemble the chat user-turn prompt (docs/25 §4). gap/hole blocks may be empty."""
+    """Assemble the chat user-turn prompt (docs/25 §4). gap/hole/commit blocks may be empty."""
     gap_section = f"\n{gap_context_block}\n" if gap_context_block else ""
+    commit_section = render_commit_context(commit_snippets or [])
     hole_section = f"\n{hole_note}\n" if hole_note else ""
     return ACTIVE_CHAT_PROMPT.format(
         repo_name=repo_name,
@@ -82,6 +94,7 @@ def build_chat_prompt(
         history_block=render_history(history or []),
         chunks_block=chunks_block or "(no relevant code was retrieved)",
         gap_context_block=gap_section,
+        commit_context_block=commit_section,
         hole_note_block=hole_section,
         question=question,
     )

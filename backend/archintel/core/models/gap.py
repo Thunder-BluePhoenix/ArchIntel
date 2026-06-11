@@ -13,6 +13,10 @@ class GapType(str, Enum):
     UNDOCUMENTED = "undocumented"
     ORPHAN = "orphan"
     NO_ERROR_HANDLING = "no_error_handling"
+    FEATURE_FLAG_DEAD = "feature_flag_dead"
+    UNUSED_IMPORT = "unused_import"
+    RATE_LIMIT_MISSING = "rate_limit_missing"
+    MISSING_ROLLBACK = "missing_rollback"
     # consistency
     DOCSTRING_DRIFT = "docstring_drift"
     DOC_CODE_DRIFT = "doc_code_drift"
@@ -22,18 +26,30 @@ class GapType(str, Enum):
     STALE_DOC = "stale_doc"
     STALE_NEIGHBORHOOD = "stale_neighborhood"
     STALE_TEST = "stale_test"
+    BUS_FACTOR_RISK = "bus_factor_risk"
+    ORPHAN_AUTHOR = "orphan_author"
+    # infrastructure (service-level gaps)
+    AUTH_MISSING = "auth_missing"
+    MISSING_HEALTH_CHECK = "missing_health_check"
+    MISSING_LOGGING = "missing_logging"
+    ENV_VAR_UNDOCUMENTED = "env_var_undocumented"
     # optimization (structural quality)
     GOD_FUNCTION = "god_function"
     NPLUS1_QUERY = "nplus1_query"
     SECURITY_PATTERN = "security_pattern"
     SYNC_IN_ASYNC = "sync_in_async"
     MISSING_PAGINATION = "missing_pagination"
+    DEEP_NESTING = "deep_nesting"
+    DUPLICATE_LOGIC = "duplicate_logic"
+    MISSING_CACHE = "missing_cache"
+    MISSING_IDEMPOTENCY = "missing_idempotency"
 
 
 class GapFamily(str, Enum):
     COVERAGE = "coverage"
     CONSISTENCY = "consistency"
     STALENESS = "staleness"
+    INFRASTRUCTURE = "infrastructure"
     OPTIMIZATION = "optimization"
 
 
@@ -47,22 +63,41 @@ class Severity(str, Enum):
 
 # Family of each gap type (single source of truth).
 GAP_FAMILY: dict[GapType, GapFamily] = {
+    # coverage
     GapType.UNTESTED: GapFamily.COVERAGE,
     GapType.UNDOCUMENTED: GapFamily.COVERAGE,
     GapType.ORPHAN: GapFamily.COVERAGE,
     GapType.NO_ERROR_HANDLING: GapFamily.COVERAGE,
+    GapType.FEATURE_FLAG_DEAD: GapFamily.COVERAGE,
+    GapType.UNUSED_IMPORT: GapFamily.COVERAGE,
+    GapType.RATE_LIMIT_MISSING: GapFamily.COVERAGE,
+    GapType.MISSING_ROLLBACK: GapFamily.COVERAGE,
+    # consistency
     GapType.DOCSTRING_DRIFT: GapFamily.CONSISTENCY,
     GapType.DOC_CODE_DRIFT: GapFamily.CONSISTENCY,
     GapType.TEST_CODE_DRIFT: GapFamily.CONSISTENCY,
     GapType.CONTRACT_DRIFT: GapFamily.CONSISTENCY,
+    # staleness
     GapType.STALE_DOC: GapFamily.STALENESS,
     GapType.STALE_NEIGHBORHOOD: GapFamily.STALENESS,
     GapType.STALE_TEST: GapFamily.STALENESS,
+    GapType.BUS_FACTOR_RISK: GapFamily.STALENESS,
+    GapType.ORPHAN_AUTHOR: GapFamily.STALENESS,
+    # infrastructure
+    GapType.AUTH_MISSING: GapFamily.INFRASTRUCTURE,
+    GapType.MISSING_HEALTH_CHECK: GapFamily.INFRASTRUCTURE,
+    GapType.MISSING_LOGGING: GapFamily.INFRASTRUCTURE,
+    GapType.ENV_VAR_UNDOCUMENTED: GapFamily.INFRASTRUCTURE,
+    # optimization
     GapType.GOD_FUNCTION: GapFamily.OPTIMIZATION,
     GapType.NPLUS1_QUERY: GapFamily.OPTIMIZATION,
     GapType.SECURITY_PATTERN: GapFamily.OPTIMIZATION,
     GapType.SYNC_IN_ASYNC: GapFamily.OPTIMIZATION,
     GapType.MISSING_PAGINATION: GapFamily.OPTIMIZATION,
+    GapType.DEEP_NESTING: GapFamily.OPTIMIZATION,
+    GapType.DUPLICATE_LOGIC: GapFamily.OPTIMIZATION,
+    GapType.MISSING_CACHE: GapFamily.OPTIMIZATION,
+    GapType.MISSING_IDEMPOTENCY: GapFamily.OPTIMIZATION,
 }
 
 
@@ -98,8 +133,7 @@ class Gap(BaseModel):
     detector: str = ""
     detector_version: int = 1
     detected_at: int = 0
-    # gap age — how long this gap has existed
-    first_seen_at: int | None = None   # unix timestamp when first detected
+    first_seen_at: int | None = None   # unix ts when first detected — gap age
 
 
 class GapsResponse(BaseModel):
