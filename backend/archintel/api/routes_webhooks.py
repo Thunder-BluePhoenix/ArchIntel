@@ -12,11 +12,10 @@ import json
 import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-
 from pydantic import BaseModel
 
-from archintel.core.engine import ArchIntelEngine
 from archintel.core.crypto import decrypt, encrypt
+from archintel.core.engine import ArchIntelEngine
 from archintel.core.webhook.handler import check_ip_allowlist, decide_push, verify_signature
 from archintel.deps import get_engine, get_job_queue
 from archintel.jobs.index_job import make_index_job
@@ -106,8 +105,10 @@ async def github_webhook(
                 repo_secret = decrypt(secret_enc, master_key)
                 if not verify_signature(repo_secret, body, sig):
                     log.warning("webhook.bad_per_repo_signature", repo_id=rec.repo_id)
-                    return _json(401, {"error": {"code": "invalid_signature",
-                                                 "message": "per-repo signature verification failed"}})
+                    return _json(401, {"error": {
+                        "code": "invalid_signature",
+                        "message": "per-repo signature verification failed",
+                    }})
             except ValueError:
                 log.warning("webhook.secret_decrypt_failed", repo_id=rec.repo_id)
 
@@ -143,7 +144,10 @@ def get_webhook_secret_status(
 ) -> WebhookSecretStatus:
     """Returns whether a per-repo webhook secret is set (never returns the plaintext)."""
     if engine.registry.get(repo_id) is None:
-        return JSONResponse(status_code=404, content={"error": {"code": "repo_not_found", "message": "repo not found"}})  # type: ignore[return-value]
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=404,
+            content={"error": {"code": "repo_not_found", "message": "repo not found"}},
+        )
     enc = engine.registry.get_webhook_secret_enc(repo_id)
     return WebhookSecretStatus(repo_id=repo_id, has_secret=enc is not None)
 
@@ -156,12 +160,24 @@ def set_webhook_secret(
 ) -> WebhookSecretStatus:
     """Encrypt and store a per-repo webhook secret. Requires ARCHINTEL_SECRET_KEY to be set."""
     if engine.registry.get(repo_id) is None:
-        return JSONResponse(status_code=404, content={"error": {"code": "repo_not_found", "message": "repo not found"}})  # type: ignore[return-value]
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=404,
+            content={"error": {"code": "repo_not_found", "message": "repo not found"}},
+        )
     master_key = engine.settings.archintel_secret_key
     if not master_key:
-        return JSONResponse(status_code=503, content={"error": {"code": "encryption_not_configured", "message": "ARCHINTEL_SECRET_KEY must be set to store per-repo secrets"}})  # type: ignore[return-value]
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=503,
+            content={"error": {
+                "code": "encryption_not_configured",
+                "message": "ARCHINTEL_SECRET_KEY must be set to store per-repo secrets",
+            }},
+        )
     if not body.secret.strip():
-        return JSONResponse(status_code=422, content={"error": {"code": "invalid_secret", "message": "secret must not be empty"}})  # type: ignore[return-value]
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=422,
+            content={"error": {"code": "invalid_secret", "message": "secret must not be empty"}},
+        )
     enc = encrypt(body.secret, master_key)
     engine.registry.set_webhook_secret(repo_id, enc)
     log.info("webhook.secret_set", repo_id=repo_id)

@@ -35,7 +35,7 @@ def encrypt(plaintext: str, master_key: str) -> str:
     nonce = os.urandom(16)
     key = _derive(master_key, nonce)
     pt = plaintext.encode()
-    ct = bytes(a ^ b for a, b in zip(pt, _keystream(key, len(pt))))
+    ct = bytes(a ^ b for a, b in zip(pt, _keystream(key, len(pt)), strict=True))
     mac = hmac.new(key, nonce + ct, hashlib.sha256).digest()
     return base64.urlsafe_b64encode(nonce + mac + ct).decode()
 
@@ -52,4 +52,4 @@ def decrypt(token: str, master_key: str) -> str:
     expected = hmac.new(key, nonce + ct, hashlib.sha256).digest()
     if not hmac.compare_digest(expected, mac):
         raise ValueError("mac_mismatch: ciphertext tampered or wrong key")
-    return bytes(a ^ b for a, b in zip(ct, _keystream(key, len(ct)))).decode()
+    return bytes(a ^ b for a, b in zip(ct, _keystream(key, len(ct)), strict=True)).decode()

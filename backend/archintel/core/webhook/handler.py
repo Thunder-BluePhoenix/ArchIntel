@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import ipaddress
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 def verify_signature(secret: str, body: bytes, header: str | None) -> bool:
@@ -24,7 +24,8 @@ def verify_signature(secret: str, body: bytes, header: str | None) -> bool:
 def check_ip_allowlist(client_ip: str | None, allowlist: str) -> bool:
     """Return True if client_ip is in the allowlist (or allowlist is empty/disabled).
 
-    allowlist: comma-separated IP addresses or CIDR ranges (e.g. "192.30.252.0/22,185.199.108.0/22").
+    allowlist: comma-separated IP addresses or CIDR ranges
+    (e.g. "192.30.252.0/22,185.199.108.0/22").
     Empty string = allow all.
     """
     if not allowlist or not allowlist.strip():
@@ -82,7 +83,9 @@ def decide_push(payload: dict, is_registered, tracked_branch_of) -> PushDecision
         return PushDecision(False, "repo/branch not registered", repo_url, branch, before, after)
     tracked = tracked_branch_of(repo_url)
     if tracked and tracked not in ("local", branch):
-        return PushDecision(False, f"push to {branch}, tracking {tracked}", repo_url, branch, before, after)
+        return PushDecision(
+            False, f"push to {branch}, tracking {tracked}", repo_url, branch, before, after
+        )
     if after and set(after) == {"0"}:  # branch deleted
         return PushDecision(False, "branch deleted", repo_url, branch, before, after)
     return PushDecision(True, "webhook", repo_url, branch, before, after)

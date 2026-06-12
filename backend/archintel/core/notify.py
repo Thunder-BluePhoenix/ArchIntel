@@ -35,10 +35,16 @@ def notify_health_delta(
         icon, verb = "✅", f"indexed for the first time → health score **{after:.0f}**"
     elif after < before:
         drop = before - after
-        icon, verb = "⚠️", f"health dropped **{before:.0f} → {after:.0f}** (−{drop:.0f} pts) after push `{commit_sha[:8]}`"
+        icon, verb = "⚠️", (
+            f"health dropped **{before:.0f} → {after:.0f}**"
+            f" (−{drop:.0f} pts) after push `{commit_sha[:8]}`"
+        )
     else:
         rise = after - before
-        icon, verb = "✅", f"health recovered **{before:.0f} → {after:.0f}** (+{rise:.0f} pts) after push `{commit_sha[:8]}`"
+        icon, verb = "✅", (
+            f"health recovered **{before:.0f} → {after:.0f}**"
+            f" (+{rise:.0f} pts) after push `{commit_sha[:8]}`"
+        )
 
     text = f"{icon}  `{repo_name}` {verb}"
     _post(webhook_url, text)

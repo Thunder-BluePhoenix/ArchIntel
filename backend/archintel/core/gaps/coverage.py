@@ -160,7 +160,10 @@ class RateLimitDetector:
                 type=GapType.RATE_LIMIT_MISSING,
                 primary_chunk_id=c.chunk_id,
                 title=f"`{c.name}` route has no rate limiting",
-                detail="Public endpoint with no rate-limit decorator — susceptible to abuse and DoS.",
+                detail=(
+                    "Public endpoint with no rate-limit decorator"
+                    " — susceptible to abuse and DoS."
+                ),
                 suggestion=(
                     f"Add a rate-limit decorator to `{c.symbol_path}` "
                     "(e.g. slowapi, flask-limiter, or a custom middleware)."
@@ -191,7 +194,10 @@ class MissingRollbackDetector:
                 type=GapType.MISSING_ROLLBACK,
                 primary_chunk_id=c.chunk_id,
                 title=f"`{c.name}` writes to DB without transaction or error handling",
-                detail="DB write operation detected outside a transaction context and without try/except.",
+                detail=(
+                    "DB write operation detected outside a transaction context"
+                    " and without try/except."
+                ),
                 suggestion=(
                     f"Wrap the writes in `{c.symbol_path}` in a transaction block "
                     "so partial failures are rolled back automatically."
@@ -233,8 +239,14 @@ class FeatureFlagDeadDetector:
                 type=GapType.FEATURE_FLAG_DEAD,
                 primary_chunk_id=cid,
                 title=f"Feature flag `{flag_name}` is hardcoded to `{val}`",
-                detail=f"`{flag_name}` always evaluates to `{val}` — the other branch is dead code.",
-                suggestion=f"Remove `{flag_name}` and its dead branch, or make it runtime-configurable.",
+                detail=(
+                    f"`{flag_name}` always evaluates to `{val}`"
+                    " — the other branch is dead code."
+                ),
+                suggestion=(
+                    f"Remove `{flag_name}` and its dead branch,"
+                    " or make it runtime-configurable."
+                ),
                 confidence=0.65,
                 impact=ctx.impact(chunk),
                 churn_factor=ctx.churn_factor(chunk),
@@ -266,7 +278,10 @@ class UnusedImportDetector:
                         type=GapType.UNUSED_IMPORT,
                         primary_chunk_id=c.chunk_id,
                         title=f"`{c.name}` imports `{leaf}` but never uses it",
-                        detail=f"Import `{imp}` is present but `{leaf}` does not appear in the function body.",
+                        detail=(
+                            f"Import `{imp}` is present but `{leaf}`"
+                            " does not appear in the function body."
+                        ),
                         suggestion=f"Remove the unused import `{imp}` from `{c.symbol_path}`.",
                         confidence=0.55,
                         impact=0.0,

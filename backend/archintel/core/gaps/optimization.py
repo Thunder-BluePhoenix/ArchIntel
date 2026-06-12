@@ -245,7 +245,7 @@ class SyncInAsyncDetector:
                     "degrading concurrency for all concurrent requests."
                 ),
                 suggestion=(
-                    f"Replace with an async equivalent (e.g. `asyncio.sleep`, `aiofiles.open`, "
+                    "Replace with an async equivalent (e.g. `asyncio.sleep`, `aiofiles.open`, "
                     "`httpx.AsyncClient`) or offload with `asyncio.to_thread()`."
                 ),
                 confidence=0.75,
@@ -490,7 +490,8 @@ class MissingIdempotencyDetector:
             if _IDEMPOTENCY_RE.search(c.code):
                 continue
             # Only flag if also does a DB write (otherwise it may be read-only)
-            if not re.search(r'\.(add|insert|create|save|commit|execute)\s*\(', c.code, re.IGNORECASE):
+            _db_write_re = r'\.(add|insert|create|save|commit|execute)\s*\('
+            if not re.search(_db_write_re, c.code, re.IGNORECASE):
                 continue
             out.append(RawGap(
                 type=GapType.MISSING_IDEMPOTENCY,

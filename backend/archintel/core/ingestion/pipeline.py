@@ -19,8 +19,6 @@ from archintel.core.gaps.runner import run_detectors
 from archintel.core.graph.builder import build_call_graph
 from archintel.core.graph.store import GraphStore
 from archintel.core.health.score import compute_health
-from archintel.core.notify import notify_health_delta
-from archintel.core.retrieval.holefinder import calibrate_threshold
 from archintel.core.ids import make_repo_id
 from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.commits import CommitInfo
@@ -29,8 +27,10 @@ from archintel.core.ingestion.history import CommitHistoryStore, ingest_history
 from archintel.core.metrics.quality import compute_quality_metrics
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.repo import STATE_PROGRESS, RepoRecord, RepoState
+from archintel.core.notify import notify_health_delta
 from archintel.core.providers.base import EmbeddingProvider
 from archintel.core.retrieval.embedding_text import build_embedding_text
+from archintel.core.retrieval.holefinder import calibrate_threshold
 from archintel.core.store.chroma import ChromaStore
 from archintel.core.store.gapstore import GapStore
 from archintel.core.store.healthstore import HealthStore
@@ -281,7 +281,7 @@ class IngestionPipeline:
 def _calibrate_similarity(
     repo_id: str,
     chunks: list,
-    embedder: "EmbeddingProvider",
+    embedder: EmbeddingProvider,
     registry: RepoRegistry,
     *,
     sample_size: int = 200,

@@ -92,7 +92,8 @@ class GapStore:
         """Return {gap_id: first_seen_at} for all existing gaps of this repo."""
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT gap_id, first_seen_at FROM gaps WHERE repo_id=? AND first_seen_at IS NOT NULL",
+                "SELECT gap_id, first_seen_at FROM gaps "
+                "WHERE repo_id=? AND first_seen_at IS NOT NULL",
                 (repo_id,),
             ).fetchall()
         return {r["gap_id"]: r["first_seen_at"] for r in rows}

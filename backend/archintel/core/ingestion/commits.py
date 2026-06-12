@@ -82,7 +82,7 @@ class CommitInfo:
                 timeout=20,
                 check=True,
             )
-            count = len([l for l in out.stdout.strip().splitlines() if l])
+            count = len([ln for ln in out.stdout.strip().splitlines() if ln])
             self._churn_cache[rel_path] = count
             return count
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
