@@ -14,8 +14,11 @@ import type {
   GroupGaps,
   GroupGraph,
   HealthReport,
+  HistoryResponse,
   IndexRequest,
   IndexResponse,
+  IntegrationStatus,
+  IntegrationsStatus,
   ProvidersInfo,
   RepoCostReport,
   RepoGroup,
@@ -203,6 +206,36 @@ export const api = {
     return request(`/repos/${encodeURIComponent(repoId)}/webhook-secret`, {
       method: "DELETE",
     });
+  },
+
+  // External integrations (GitHub, Linear, etc.)
+  listIntegrations(): Promise<IntegrationsStatus> {
+    return request<IntegrationsStatus>("/settings/integrations");
+  },
+
+  setIntegration(name: string, token: string): Promise<IntegrationStatus> {
+    return request<IntegrationStatus>(`/settings/integrations/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  deleteIntegration(name: string): Promise<IntegrationStatus> {
+    return request<IntegrationStatus>(`/settings/integrations/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+    });
+  },
+
+  // Commit history (Layer 3 — Historical)
+  repoHistory(
+    repoId: string,
+    params: { keyword?: string; file?: string; limit?: number } = {},
+  ): Promise<HistoryResponse> {
+    const qs = new URLSearchParams();
+    if (params.keyword) qs.set("keyword", params.keyword);
+    if (params.file) qs.set("file", params.file);
+    qs.set("limit", String(params.limit ?? 50));
+    return request<HistoryResponse>(`/repos/${encodeURIComponent(repoId)}/history?${qs.toString()}`);
   },
 };
 

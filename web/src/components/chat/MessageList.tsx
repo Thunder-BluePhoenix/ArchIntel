@@ -1,8 +1,33 @@
 "use client";
 
+import { useState } from "react";
+
 import type { ChatTurn } from "@/lib/hooks";
 import type { HoleSignal } from "@/lib/types";
 import { CitationCard } from "@/components/chat/CitationCard";
+
+function CommitContext({ snippets }: { snippets: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2 rounded border border-neutral-800 bg-neutral-900/40 text-[11px]">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-neutral-500 hover:text-neutral-300"
+      >
+        <span>📜 {snippets.length} related commit{snippets.length === 1 ? "" : "s"}</span>
+        <span className="ml-auto">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <ul className="border-t border-neutral-800 px-3 py-2 space-y-1">
+          {snippets.map((s, i) => (
+            <li key={i} className="font-mono text-neutral-400">{s}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function HoleBanner({ signal }: { signal: HoleSignal }) {
   const absent = signal.kind === "likely_absent";
@@ -59,6 +84,9 @@ export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: stri
                   <CitationCard key={c.chunk_id} citation={c} index={idx} repoId={repoId} />
                 ))}
               </div>
+            )}
+            {turn.role === "assistant" && turn.commit_snippets && turn.commit_snippets.length > 0 && !turn.streaming && (
+              <CommitContext snippets={turn.commit_snippets} />
             )}
             {turn.role === "assistant" && !turn.streaming && (
               (turn.gaps_referenced?.length || turn.cost) ? (

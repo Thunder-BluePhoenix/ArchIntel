@@ -46,7 +46,7 @@ class ChatOrchestrator:
 
     def _prepare(
         self, req: ChatRequest, repo_name: str, commit_sha: str
-    ) -> tuple[str, list[Citation], list[str], HoleSignalOut | None]:
+    ) -> tuple[str, list[Citation], list[str], HoleSignalOut | None, list[str]]:
         """Retrieve, classify intent, inject gaps, and build the user-turn prompt."""
         ctx = self._retriever.retrieve(
             req.repo_id, req.message, req.top_k, expand_hops=req.expand_hops
@@ -96,14 +96,14 @@ class ChatOrchestrator:
                 kind=hs.kind, best_sim=hs.best_sim,
                 mean_sim=hs.mean_sim, confidence=hs.confidence,
             )
-        return prompt, citations, gaps_referenced, hole_out
+        return prompt, citations, gaps_referenced, hole_out, ctx.commit_snippets
 
     def answer(self, req: ChatRequest, *, repo_name: str, commit_sha: str) -> ChatResponse:
         """Non-streaming answer."""
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → 429
-        prompt, citations, gaps_referenced, hole_out = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out, commit_snippets = self._prepare(req, repo_name, commit_sha)
         completion = self._llm.complete(
             [{"role": "user", "content": prompt}],
             system=ACTIVE_SYSTEM_PROMPT,
@@ -124,6 +124,7 @@ class ChatOrchestrator:
             estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
             hole_signal=hole_out,
+            commit_snippets=commit_snippets,
         )
 
     async def stream(
@@ -133,7 +134,7 @@ class ChatOrchestrator:
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → surfaced as SSE error/429
-        prompt, citations, gaps_referenced, hole_out = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out, commit_snippets = self._prepare(req, repo_name, commit_sha)
         yield "citations", citations
 
         parts: list[str] = []
@@ -176,5 +177,6 @@ class ChatOrchestrator:
             estimated_cost_usd=cost,
             gaps_referenced=gaps_referenced,
             hole_signal=hole_out,
+            commit_snippets=commit_snippets,
         )
         yield "done", response

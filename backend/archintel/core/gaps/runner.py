@@ -25,13 +25,15 @@ def run_detectors(
     chunks: list[Chunk],
     detectors: list[GapDetector] | None = None,
     prior_first_seen: dict[str, int] | None = None,
+    reverted_files: frozenset[str] | None = None,
 ) -> list[Gap]:
     """Run detectors over the repo's chunks → ranked, scored, deduped Gaps.
 
     `prior_first_seen` maps gap_id → original first_seen_at so persistent gaps keep their age.
+    `reverted_files` is the set of files appearing in revert commits — passed to GapContext.
     """
     dets = detectors if detectors is not None else default_detectors()
-    ctx = GapContext.build(repo_id, chunks)
+    ctx = GapContext.build(repo_id, chunks, reverted_files=reverted_files)
     raws: list[tuple] = []
     for det in dets:
         for raw in det.detect(ctx):

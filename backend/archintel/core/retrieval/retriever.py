@@ -100,7 +100,7 @@ class Retriever:
             keyword = " ".join(keywords[:4]) if keywords else query[:40]
             records = self._history.search(repo_id, keyword, limit=_COMMIT_SEARCH_LIMIT)
             commit_snippets = [
-                f"[{r.sha[:7]}] {r.summary} (by {r.author_email})"
+                f"[{r.sha[:7]}] {r.message} (by {r.author or 'unknown'})"
                 for r in records
             ]
 

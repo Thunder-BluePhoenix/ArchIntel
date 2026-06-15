@@ -12,6 +12,7 @@ export function WorkspaceNav({ repoId }: { repoId: string }) {
     { href: `${base}/health`, label: "Health" },
     { href: `${base}/graph`, label: "Graph" },
     { href: `${base}/gaps`, label: "Gaps" },
+    { href: `${base}/history`, label: "History" },
     { href: `${base}/settings`, label: "Settings" },
   ];
   return (

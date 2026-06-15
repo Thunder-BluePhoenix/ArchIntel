@@ -55,3 +55,4 @@ class ChatResponse(BaseModel):
     estimated_cost_usd: float = 0.0  # this answer's LLM cost (docs/20 §20.4)
     gaps_referenced: list[str] = Field(default_factory=list)  # gap_ids surfaced (docs/09 §9.2)
     hole_signal: HoleSignalOut | None = None  # docs/09 §9.3 — None means retrieval healthy
+    commit_snippets: list[str] = Field(default_factory=list)  # related commits surfaced from git log

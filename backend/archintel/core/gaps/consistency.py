@@ -202,10 +202,67 @@ class TestCodeDriftDetector:
         return out
 
 
+_ROUTE_PATH_RE = re.compile(r'["\']/?(/[a-zA-Z0-9_/{}.-]+)["\']')
+_SNAKE_SEGMENT_RE = re.compile(r'^[a-z][a-z0-9]*(_[a-z0-9]+)+$')
+_CAMEL_SEGMENT_RE = re.compile(r'^[a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9]*$')
+_HTTP_DECO_RE = re.compile(r'@\w+\.(get|post|put|delete|patch)\s*\(', re.IGNORECASE)
+_ROUTER_FILENAME_RE = re.compile(r'(router|routes|api|app)', re.IGNORECASE)
+
+
+class InconsistentApiNamingDetector:
+    """Route files that mix snake_case and camelCase path segments."""
+
+    name = "consistency.inconsistent_api_naming"
+    family = GapFamily.CONSISTENCY
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        by_file: dict[str, list] = {}
+        for c in ctx.chunks:
+            if _HTTP_DECO_RE.search(c.code) or _ROUTER_FILENAME_RE.search(c.file):
+                by_file.setdefault(c.file, []).append(c)
+
+        out: list[RawGap] = []
+        for file_path, chunks in by_file.items():
+            all_code = " ".join(c.code for c in chunks)
+            paths = _ROUTE_PATH_RE.findall(all_code)
+            snakes, camels = 0, 0
+            for path in paths:
+                for seg in path.strip("/").split("/"):
+                    seg = seg.strip("{}")
+                    if _SNAKE_SEGMENT_RE.match(seg):
+                        snakes += 1
+                    elif _CAMEL_SEGMENT_RE.match(seg):
+                        camels += 1
+            if snakes >= 1 and camels >= 1:
+                anchor = max(chunks, key=lambda c: ctx.impact(c))
+                out.append(RawGap(
+                    type=GapType.INCONSISTENT_API_NAMING,
+                    primary_chunk_id=anchor.chunk_id,
+                    title=f"`{file_path}` mixes snake_case and camelCase route paths",
+                    detail=(
+                        f"Found {snakes} snake_case segment(s) and {camels} camelCase "
+                        f"segment(s) in route paths within `{file_path}`. "
+                        "Inconsistent naming forces clients to guess the convention."
+                    ),
+                    suggestion=(
+                        f"Pick one convention for `{file_path}` — prefer snake_case for "
+                        "REST APIs — and rename the inconsistent routes. "
+                        "Update clients and any OpenAPI docs accordingly."
+                    ),
+                    confidence=0.65,
+                    impact=ctx.impact(anchor),
+                    churn_factor=ctx.churn_factor(anchor),
+                    evidence=[ctx.evidence_for(anchor)],
+                ))
+        return out
+
+
 def detectors() -> list:
     return [
         DocstringDriftDetector(),
         DocCodeDriftDetector(),
         ContractDriftDetector(),
         TestCodeDriftDetector(),
+        InconsistentApiNamingDetector(),
     ]

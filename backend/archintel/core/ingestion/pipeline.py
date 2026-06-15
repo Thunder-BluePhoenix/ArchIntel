@@ -238,6 +238,15 @@ class IngestionPipeline:
                 self._history.replace_repo(repo_id, commit_records)
                 log.info("ingest.history", repo_id=repo_id, commits=len(commit_records))
 
+            # Compute revert-risk file set from commit messages for staleness detectors
+            reverted_files: frozenset[str] = frozenset()
+            if commit_records:
+                _revert_files: set[str] = set()
+                for rec in commit_records:
+                    if "revert" in rec.message.lower():
+                        _revert_files.update(rec.files)
+                reverted_files = frozenset(_revert_files)
+
             # ── detecting gaps: negative retrieval over the indexed structure (docs/06 §6.5) ──
             self._registry.set_progress(
                 repo_id, RepoState.DETECTING_GAPS,
@@ -245,7 +254,11 @@ class IngestionPipeline:
             )
             # Preserve first_seen_at so gap age accumulates across re-indexes
             prior_first_seen = self._gaps.get_prior_first_seen(repo_id)
-            gaps = run_detectors(repo_id, chunks, prior_first_seen=prior_first_seen)
+            gaps = run_detectors(
+                repo_id, chunks,
+                prior_first_seen=prior_first_seen,
+                reverted_files=reverted_files,
+            )
             self._gaps.replace_repo(
                 repo_id, gaps, computed_at=int(time.time()), commit_sha=cloned.commit_sha
             )

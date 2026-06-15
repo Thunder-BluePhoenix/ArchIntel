@@ -308,6 +308,56 @@
         "title": "ChunkView",
         "type": "object"
       },
+      "CommitOut": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "sha": {
+            "title": "Sha",
+            "type": "string"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          }
+        },
+        "required": [
+          "sha",
+          "author",
+          "ts",
+          "message",
+          "files"
+        ],
+        "title": "CommitOut",
+        "type": "object"
+      },
       "CostBucket": {
         "properties": {
           "key": {
@@ -863,6 +913,13 @@
           "missing_health_check",
           "missing_logging",
           "env_var_undocumented",
+          "shadow_import",
+          "always_passing_test",
+          "unread_config_key",
+          "revert_risk",
+          "velocity_slowdown",
+          "missing_migration",
+          "inconsistent_api_naming",
           "god_function",
           "nplus1_query",
           "security_pattern",
@@ -1527,6 +1584,32 @@
         "title": "HealthTrendPoint",
         "type": "object"
       },
+      "HistoryResponse": {
+        "properties": {
+          "commits": {
+            "items": {
+              "$ref": "#/components/schemas/CommitOut"
+            },
+            "title": "Commits",
+            "type": "array"
+          },
+          "repo_id": {
+            "title": "Repo Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repo_id",
+          "total",
+          "commits"
+        ],
+        "title": "HistoryResponse",
+        "type": "object"
+      },
       "IndexRequest": {
         "properties": {
           "embedding_model": {
@@ -1579,6 +1662,48 @@
           "repo_url"
         ],
         "title": "IndexRequest",
+        "type": "object"
+      },
+      "IntegrationStatus": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "configured"
+        ],
+        "title": "IntegrationStatus",
+        "type": "object"
+      },
+      "IntegrationsStatus": {
+        "properties": {
+          "configured": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Configured",
+            "type": "array"
+          },
+          "supported": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported",
+            "type": "array"
+          }
+        },
+        "required": [
+          "configured",
+          "supported"
+        ],
+        "title": "IntegrationsStatus",
         "type": "object"
       },
       "ProviderCapabilities": {
@@ -1983,6 +2108,19 @@
           "state"
         ],
         "title": "RepoStatus",
+        "type": "object"
+      },
+      "SetTokenRequest": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SetTokenRequest",
         "type": "object"
       },
       "Severity": {
@@ -3124,6 +3262,94 @@
         "summary": "List Repos"
       }
     },
+    "/api/v1/repos/{repo_id}/history": {
+      "get": {
+        "description": "Return recent commit history for a repo, optionally filtered by keyword or file path.",
+        "operationId": "get_history_api_v1_repos__repo_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "title": "Repo Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter commits by keyword in message",
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter commits by keyword in message",
+              "title": "Keyword"
+            }
+          },
+          {
+            "description": "Filter commits that touched this file",
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter commits that touched this file",
+              "title": "File"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get History"
+      }
+    },
     "/api/v1/repos/{repo_id}/webhook-secret": {
       "delete": {
         "description": "Remove the per-repo webhook secret (falls back to global GITHUB_WEBHOOK_SECRET).",
@@ -3246,6 +3472,147 @@
           }
         },
         "summary": "Set Webhook Secret"
+      }
+    },
+    "/api/v1/settings/integrations": {
+      "get": {
+        "operationId": "list_integrations_api_v1_settings_integrations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationsStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Integrations"
+      }
+    },
+    "/api/v1/settings/integrations/{name}": {
+      "delete": {
+        "operationId": "delete_integration_api_v1_settings_integrations__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Integration"
+      },
+      "get": {
+        "operationId": "get_integration_api_v1_settings_integrations__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Integration"
+      },
+      "put": {
+        "operationId": "set_integration_api_v1_settings_integrations__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Integration"
       }
     },
     "/api/v1/webhooks/github": {

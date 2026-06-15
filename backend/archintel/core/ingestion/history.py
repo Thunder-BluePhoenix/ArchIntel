@@ -88,6 +88,22 @@ class CommitHistoryStore:
             for r in rows
         ]
 
+    def recent(self, repo_id: str, limit: int = 20) -> list[CommitRecord]:
+        """Return the most recent commits for a repo, newest first."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT sha, author, ts, message, files_json FROM commit_history "
+                "WHERE repo_id=? ORDER BY ts DESC LIMIT ?",
+                (repo_id, limit),
+            ).fetchall()
+        return [
+            CommitRecord(
+                sha=r["sha"], author=r["author"], ts=r["ts"],
+                message=r["message"], files=json.loads(r["files_json"]),
+            )
+            for r in rows
+        ]
+
     def search(self, repo_id: str, keyword: str, limit: int = 8) -> list[CommitRecord]:
         """Keyword search over commit messages (LIKE, no FTS needed for this scale)."""
         with self._conn() as conn:

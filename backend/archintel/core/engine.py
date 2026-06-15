@@ -18,6 +18,7 @@ from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.history import CommitHistoryStore
 from archintel.core.ingestion.pipeline import IngestionPipeline
+from archintel.core.store.integrationstore import IntegrationStore
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.chunkview import ChunkView
@@ -105,6 +106,7 @@ class ArchIntelEngine:
             health_notify_delta=settings.health_notify_delta,
         )
         self._history_store = CommitHistoryStore(settings.sqlite_path)
+        self.integrations = IntegrationStore(settings.sqlite_path)
         self._retriever = Retriever(
             self.chroma, self.embedder, self.graph,
             hole_hard_threshold=settings.hole_hard_threshold,

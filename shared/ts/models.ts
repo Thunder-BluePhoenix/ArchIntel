@@ -37,6 +37,7 @@ export interface ChatResponse {
   estimated_cost_usd?: number;
   gaps_referenced?: string[];
   hole_signal?: HoleSignalOut | null;
+  commit_snippets?: string[];
 }
 
 export interface Chunk {
@@ -122,6 +123,14 @@ export interface Citation {
   via?: "vector" | "graph" | "gap";
   repo_id?: string | null;
   repo_name?: string | null;
+}
+
+export interface CommitOut {
+  sha: string;
+  author: string | null;
+  ts: number | null;
+  message: string;
+  files: string[];
 }
 
 export interface Completion {
@@ -251,7 +260,7 @@ export interface GapEvidence {
 
 export type GapFamily = "coverage" | "consistency" | "staleness" | "infrastructure" | "optimization";
 
-export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "feature_flag_dead" | "unused_import" | "rate_limit_missing" | "missing_rollback" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test" | "bus_factor_risk" | "orphan_author" | "auth_missing" | "missing_health_check" | "missing_logging" | "env_var_undocumented" | "god_function" | "nplus1_query" | "security_pattern" | "sync_in_async" | "missing_pagination" | "deep_nesting" | "duplicate_logic" | "missing_cache" | "missing_idempotency";
+export type GapType = "untested" | "undocumented" | "orphan" | "no_error_handling" | "feature_flag_dead" | "unused_import" | "rate_limit_missing" | "missing_rollback" | "docstring_drift" | "doc_code_drift" | "test_code_drift" | "contract_drift" | "stale_doc" | "stale_neighborhood" | "stale_test" | "bus_factor_risk" | "orphan_author" | "auth_missing" | "missing_health_check" | "missing_logging" | "env_var_undocumented" | "shadow_import" | "always_passing_test" | "unread_config_key" | "revert_risk" | "velocity_slowdown" | "missing_migration" | "inconsistent_api_naming" | "god_function" | "nplus1_query" | "security_pattern" | "sync_in_async" | "missing_pagination" | "deep_nesting" | "duplicate_logic" | "missing_cache" | "missing_idempotency";
 
 export interface GapsResponse {
   repo_id: string;
@@ -383,6 +392,12 @@ export interface HealthTrendPoint {
   overall?: number | null;
 }
 
+export interface HistoryResponse {
+  repo_id: string;
+  total: number;
+  commits: CommitOut[];
+}
+
 export interface HoleSignalOut {
   kind: string;
   best_sim: number;
@@ -404,6 +419,16 @@ export interface IndexResponse {
   state: RepoState;
   job_id: string;
   poll_url: string;
+}
+
+export interface IntegrationStatus {
+  name: string;
+  configured: boolean;
+}
+
+export interface IntegrationsStatus {
+  configured: string[];
+  supported: string[];
 }
 
 export type Language = "python" | "javascript" | "typescript" | "tsx" | "jsx" | "markdown" | "other";
@@ -481,6 +506,10 @@ export interface RepoStatus {
   chunk_quality_metrics?: ChunkQualityMetrics | null;
   quality_warnings?: string[];
   error?: string | null;
+}
+
+export interface SetTokenRequest {
+  token: string;
 }
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";

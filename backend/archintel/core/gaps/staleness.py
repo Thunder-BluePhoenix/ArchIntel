@@ -213,6 +213,97 @@ class OrphanAuthorDetector:
         return out
 
 
+_VELOCITY_SLOWDOWN_MIN_CHURN = 8    # min total commits before we check velocity
+_VELOCITY_SLOWDOWN_IDLE_DAYS = 120  # idle threshold relative to repo newest_ts
+
+
+class RevertRiskDetector:
+    """Flag chunks in files that have appeared in git revert commits — historically unstable."""
+
+    name = "staleness.revert_risk"
+    family = GapFamily.STALENESS
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        if not ctx.reverted_files:
+            return []
+        out: list[RawGap] = []
+        seen_files: set[str] = set()
+        for c in ctx.chunks:
+            if c.file not in ctx.reverted_files or c.file in seen_files:
+                continue
+            seen_files.add(c.file)
+            # Use highest-impact chunk in the file as anchor
+            file_chunks = [x for x in ctx.chunks if x.file == c.file]
+            anchor = max(file_chunks, key=lambda x: ctx.impact(x))
+            out.append(RawGap(
+                type=GapType.REVERT_RISK,
+                primary_chunk_id=anchor.chunk_id,
+                title=f"`{c.file}` appears in a git revert commit",
+                detail=(
+                    f"`{c.file}` was touched by one or more revert commits in git history. "
+                    "Files that get reverted often carry latent instability or conflicting "
+                    "ownership — future changes here carry higher risk."
+                ),
+                suggestion=(
+                    f"Review the revert history for `{c.file}`, understand why it was "
+                    "reverted, and ensure the current state is intentional."
+                ),
+                confidence=0.65,
+                impact=ctx.impact(anchor),
+                churn_factor=ctx.churn_factor(anchor),
+                evidence=[ctx.evidence_for(anchor)],
+            ))
+        return out
+
+
+class VelocitySlowdownDetector:
+    """Flag high-churn files that have gone idle — momentum has stopped, risk of rot."""
+
+    name = "staleness.velocity_slowdown"
+    family = GapFamily.STALENESS
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        if ctx.newest_ts == 0:
+            return []
+        idle_cutoff = ctx.newest_ts - _VELOCITY_SLOWDOWN_IDLE_DAYS * 86400
+        out: list[RawGap] = []
+        seen_files: set[str] = set()
+        for c in ctx.chunks:
+            if c.file in seen_files:
+                continue
+            if (c.churn_count or 0) < _VELOCITY_SLOWDOWN_MIN_CHURN:
+                continue
+            if c.last_modified_ts is None or c.last_modified_ts > idle_cutoff:
+                continue
+            seen_files.add(c.file)
+            idle_days = (ctx.newest_ts - c.last_modified_ts) // 86400
+            file_chunks = [x for x in ctx.chunks if x.file == c.file]
+            anchor = max(file_chunks, key=lambda x: ctx.impact(x))
+            out.append(RawGap(
+                type=GapType.VELOCITY_SLOWDOWN,
+                primary_chunk_id=anchor.chunk_id,
+                title=f"`{c.file}` had {c.churn_count} commits but has been idle {idle_days}d",
+                detail=(
+                    f"`{c.file}` was actively developed ({c.churn_count} commits) "
+                    f"but hasn't been touched in {idle_days} days. "
+                    "High historical churn followed by sudden silence often indicates "
+                    "an abandoned refactor, a blocked dependency, or ownership loss."
+                ),
+                suggestion=(
+                    f"Review `{c.file}` to confirm it is intentionally stable, "
+                    "or check whether planned work on it stalled."
+                ),
+                confidence=0.55,
+                impact=ctx.impact(anchor),
+                recency_factor=_recency_factor(ctx.newest_ts - (c.last_modified_ts or ctx.newest_ts)),
+                churn_factor=ctx.churn_factor(anchor),
+                evidence=[ctx.evidence_for(anchor)],
+            ))
+        return out
+
+
 def detectors() -> list:
     return [
         StaleNeighborhoodDetector(),
@@ -220,4 +311,6 @@ def detectors() -> list:
         StaleTestDetector(),
         BusFactorDetector(),
         OrphanAuthorDetector(),
+        RevertRiskDetector(),
+        VelocitySlowdownDetector(),
     ]

@@ -30,8 +30,13 @@ export const API_OPERATIONS: ApiOperation[] = [
   { id: "repo_health_badge_api_v1_repo_health__repo_id__badge_get", method: "GET", path: "/api/v1/repo-health/{repo_id}/badge" },
   { id: "repo_status_api_v1_repo_status__repo_id__get", method: "GET", path: "/api/v1/repo-status/{repo_id}" },
   { id: "list_repos_api_v1_repos_get", method: "GET", path: "/api/v1/repos" },
+  { id: "get_history_api_v1_repos__repo_id__history_get", method: "GET", path: "/api/v1/repos/{repo_id}/history" },
   { id: "get_webhook_secret_status_api_v1_repos__repo_id__webhook_secret_get", method: "GET", path: "/api/v1/repos/{repo_id}/webhook-secret" },
   { id: "set_webhook_secret_api_v1_repos__repo_id__webhook_secret_put", method: "PUT", path: "/api/v1/repos/{repo_id}/webhook-secret" },
   { id: "delete_webhook_secret_api_v1_repos__repo_id__webhook_secret_delete", method: "DELETE", path: "/api/v1/repos/{repo_id}/webhook-secret" },
+  { id: "list_integrations_api_v1_settings_integrations_get", method: "GET", path: "/api/v1/settings/integrations" },
+  { id: "get_integration_api_v1_settings_integrations__name__get", method: "GET", path: "/api/v1/settings/integrations/{name}" },
+  { id: "set_integration_api_v1_settings_integrations__name__put", method: "PUT", path: "/api/v1/settings/integrations/{name}" },
+  { id: "delete_integration_api_v1_settings_integrations__name__delete", method: "DELETE", path: "/api/v1/settings/integrations/{name}" },
   { id: "github_webhook_api_v1_webhooks_github_post", method: "POST", path: "/api/v1/webhooks/github" },
 ];

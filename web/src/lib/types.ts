@@ -107,6 +107,22 @@ export interface ChatResponse {
   hole_signal?: HoleSignal | null;
   gaps_referenced?: string[];
   estimated_cost_usd?: number;
+  commit_snippets?: string[];
+}
+
+// ── Commit history (Layer 3 — Historical) ──
+export interface CommitOut {
+  sha: string;
+  author: string | null;
+  ts: number | null;
+  message: string;
+  files: string[];
+}
+
+export interface HistoryResponse {
+  repo_id: string;
+  total: number;
+  commits: CommitOut[];
 }
 
 // SSE event payloads emitted by POST /chat?stream=true (docs/05 §5.3).
@@ -279,6 +295,17 @@ export interface RepoCostReport {
   embed_tokens: number;
   llm_prompt_tokens: number;
   llm_completion_tokens: number;
+}
+
+// ── External integrations (GitHub, Linear, etc.) ──
+export interface IntegrationsStatus {
+  configured: string[];
+  supported: string[];
+}
+
+export interface IntegrationStatus {
+  name: string;
+  configured: boolean;
 }
 
 // ── Providers (GET /providers, Phase 7) ──

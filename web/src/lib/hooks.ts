@@ -89,6 +89,7 @@ export interface ChatTurn {
   error?: string;
   hole_signal?: import("@/lib/types").HoleSignal | null;
   gaps_referenced?: string[];
+  commit_snippets?: string[];
   cost?: number;
 }
 
@@ -155,6 +156,7 @@ export function useChat(
                 citations: resp.citations,
                 hole_signal: resp.hole_signal ?? null,
                 gaps_referenced: resp.gaps_referenced ?? [],
+                commit_snippets: resp.commit_snippets ?? [],
                 cost: resp.estimated_cost_usd ?? 0,
               }),
           },

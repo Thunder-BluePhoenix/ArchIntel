@@ -291,6 +291,156 @@ class UnusedImportDetector:
         return out
 
 
+_ASSERT_RE = re.compile(
+    r'\b(assert\b|assertEqual|assertTrue|assertFalse|assertRaises|assertIn|'
+    r'assertIsNone|assertIsNotNone|pytest\.raises|should\.|expect\(|'
+    r'toBe\(|toEqual\(|toThrow\()',
+)
+_CONFIG_KEY_RE = re.compile(
+    r'\b([A-Z][A-Z0-9_]*(?:_KEY|_SECRET|_TOKEN|_URL|_HOST|_PORT|_CONFIG|_SETTING)[A-Z0-9_]*)\s*='
+    r'\s*["\'][^"\']+["\']',
+)
+_SHADOW_FROM_RE = re.compile(r'^from\s+\S+\s+import\s+(.+)$', re.MULTILINE)
+_SHADOW_PLAIN_RE = re.compile(r'^import\s+(\S+)(?:\s+as\s+(\S+))?$', re.MULTILINE)
+
+
+class AlwaysPassingTestDetector:
+    """Test functions with no assertions pass vacuously — they give false confidence."""
+
+    name = "coverage.always_passing_test"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            if c.type is not ChunkType.TEST:
+                continue
+            if _ASSERT_RE.search(c.code):
+                continue
+            out.append(RawGap(
+                type=GapType.ALWAYS_PASSING_TEST,
+                primary_chunk_id=c.chunk_id,
+                title=f"`{c.name}` has no assertions — always passes",
+                detail=(
+                    f"`{c.symbol_path}` is a test with no assert statements or expectation "
+                    "matchers. It passes regardless of what the code under test does."
+                ),
+                suggestion=(
+                    f"Add assertions to `{c.symbol_path}` or mark it `@pytest.mark.skip` "
+                    "if it's a scaffold stub not yet written."
+                ),
+                confidence=0.75,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
+class UnreadConfigKeyDetector:
+    """Config/settings constants defined but never referenced anywhere in the codebase."""
+
+    name = "coverage.unread_config_key"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        const_chunk: dict[str, str] = {}
+        for c in ctx.chunks:
+            for m in _CONFIG_KEY_RE.finditer(c.code):
+                const_chunk.setdefault(m.group(1), c.chunk_id)
+
+        if not const_chunk:
+            return []
+
+        # Body text across all chunks excluding the definition lines
+        all_body = " ".join(
+            " ".join(
+                ln for ln in c.code.splitlines()
+                if not _CONFIG_KEY_RE.search(ln)
+            )
+            for c in ctx.chunks
+        )
+
+        out: list[RawGap] = []
+        for const_name, cid in const_chunk.items():
+            if const_name in all_body:
+                continue
+            chunk = ctx.by_id.get(cid)
+            if chunk is None:
+                continue
+            out.append(RawGap(
+                type=GapType.UNREAD_CONFIG_KEY,
+                primary_chunk_id=cid,
+                title=f"Config constant `{const_name}` is never read",
+                detail=(
+                    f"`{const_name}` is defined in `{chunk.file}` but does not appear "
+                    "to be referenced anywhere else in the codebase."
+                ),
+                suggestion=(
+                    f"Remove `{const_name}` if obsolete, or wire it into the code "
+                    "that should be consuming it."
+                ),
+                confidence=0.60,
+                impact=0.0,
+                churn_factor=ctx.churn_factor(chunk),
+                evidence=[ctx.evidence_for(chunk)],
+            ))
+        return out
+
+
+class ShadowImportDetector:
+    """Same name imported from two different modules — second silently overrides first."""
+
+    name = "coverage.shadow_import"
+    family = GapFamily.COVERAGE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        out: list[RawGap] = []
+        for c in ctx.chunks:
+            name_to_src: dict[str, str] = {}
+            shadows: list[tuple[str, str, str]] = []
+
+            for m in _SHADOW_FROM_RE.finditer(c.code):
+                line = m.group(0)
+                src = line.split("import")[0].replace("from", "").strip()
+                for part in line.split("import", 1)[1].split(","):
+                    leaf = part.strip().split(" as ")[-1].strip()
+                    if leaf and leaf in name_to_src and name_to_src[leaf] != src:
+                        shadows.append((leaf, name_to_src[leaf], src))
+                    if leaf:
+                        name_to_src[leaf] = src
+
+            for m in _SHADOW_PLAIN_RE.finditer(c.code):
+                mod = m.group(1)
+                alias = (m.group(2) or mod).split(".")[0]
+                if alias in name_to_src:
+                    shadows.append((alias, name_to_src[alias], f"import {mod}"))
+                name_to_src[alias] = f"import {mod}"
+
+            for leaf, first, second in shadows[:2]:
+                out.append(RawGap(
+                    type=GapType.SHADOW_IMPORT,
+                    primary_chunk_id=c.chunk_id,
+                    title=f"`{leaf}` imported twice in `{c.name}` — second shadows first",
+                    detail=(
+                        f"`{leaf}` is first bound from `{first}`, then re-imported "
+                        f"from `{second}`. The second import silently replaces the first."
+                    ),
+                    suggestion=(
+                        f"Remove the redundant import of `{leaf}` or rename one alias. "
+                        "This typically indicates a copy-paste error."
+                    ),
+                    confidence=0.70,
+                    impact=ctx.impact(c),
+                    churn_factor=ctx.churn_factor(c),
+                    evidence=[ctx.evidence_for(c)],
+                ))
+        return out
+
+
 def detectors() -> list:
     return [
         UntestedDetector(),
@@ -301,4 +451,7 @@ def detectors() -> list:
         MissingRollbackDetector(),
         FeatureFlagDeadDetector(),
         UnusedImportDetector(),
+        AlwaysPassingTestDetector(),
+        UnreadConfigKeyDetector(),
+        ShadowImportDetector(),
     ]

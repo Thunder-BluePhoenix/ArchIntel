@@ -34,9 +34,18 @@ TYPE_WEIGHTS: dict[GapType, float] = {
     GapType.UNUSED_IMPORT: 0.35,
     GapType.RATE_LIMIT_MISSING: 0.75,
     GapType.MISSING_ROLLBACK: 0.80,
+    GapType.ALWAYS_PASSING_TEST: 0.70,
+    GapType.UNREAD_CONFIG_KEY: 0.40,
+    GapType.SHADOW_IMPORT: 0.55,
     # staleness additions
     GapType.BUS_FACTOR_RISK: 0.70,
     GapType.ORPHAN_AUTHOR: 0.55,
+    GapType.REVERT_RISK: 0.65,
+    GapType.VELOCITY_SLOWDOWN: 0.50,
+    # infrastructure additions
+    GapType.MISSING_MIGRATION: 0.80,
+    # consistency additions
+    GapType.INCONSISTENT_API_NAMING: 0.55,
     # infrastructure
     GapType.AUTH_MISSING: 0.95,
     GapType.MISSING_HEALTH_CHECK: 0.65,

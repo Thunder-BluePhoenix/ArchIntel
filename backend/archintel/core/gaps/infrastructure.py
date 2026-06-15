@@ -227,10 +227,68 @@ class EnvVarUndocumentedDetector:
         return out
 
 
+_ORM_MODEL_RE = re.compile(
+    r'(?:__tablename__\s*=\s*["\']([^"\']+)["\']|'
+    r'class\s+\w+\s*\(\s*(?:db\.Model|Base|DeclarativeBase|Model)\s*\))',
+    re.IGNORECASE,
+)
+_TABLE_NAME_RE = re.compile(r'__tablename__\s*=\s*["\']([^"\']+)["\']')
+_MIGRATION_FILE_RE = re.compile(r'migration|alembic|migrate|schema_version', re.IGNORECASE)
+
+
+class MissingMigrationDetector:
+    """ORM model classes with no matching reference in any migration file."""
+
+    name = "infrastructure.missing_migration"
+    family = GapFamily.INFRASTRUCTURE
+    version = 1
+
+    def detect(self, ctx: GapContext) -> list[RawGap]:
+        migration_code = " ".join(
+            c.code for c in ctx.chunks if _MIGRATION_FILE_RE.search(c.file)
+        )
+        if not migration_code:
+            return []  # no migrations at all → not actionable
+
+        out: list[RawGap] = []
+        seen_tables: set[str] = set()
+        for c in ctx.chunks:
+            if c.type is not ChunkType.CLASS or not _ORM_MODEL_RE.search(c.code):
+                continue
+            table_match = _TABLE_NAME_RE.search(c.code)
+            table_name = table_match.group(1) if table_match else c.name.lower()
+            if table_name in seen_tables:
+                continue
+            seen_tables.add(table_name)
+            if table_name in migration_code or c.name in migration_code:
+                continue
+            out.append(RawGap(
+                type=GapType.MISSING_MIGRATION,
+                primary_chunk_id=c.chunk_id,
+                title=f"ORM model `{c.name}` has no corresponding migration",
+                detail=(
+                    f"`{c.name}` defines an ORM model (table: `{table_name}`) "
+                    "but no migration file references this table. "
+                    "The database schema may be out of sync with the model."
+                ),
+                suggestion=(
+                    f"Generate a migration for `{table_name}` — e.g. "
+                    f"`alembic revision --autogenerate -m 'add {table_name}'` — "
+                    "and review it before applying to production."
+                ),
+                confidence=0.60,
+                impact=ctx.impact(c),
+                churn_factor=ctx.churn_factor(c),
+                evidence=[ctx.evidence_for(c)],
+            ))
+        return out
+
+
 def detectors() -> list:
     return [
         AuthMissingDetector(),
         MissingHealthCheckDetector(),
         MissingLoggingDetector(),
         EnvVarUndocumentedDetector(),
+        MissingMigrationDetector(),
     ]

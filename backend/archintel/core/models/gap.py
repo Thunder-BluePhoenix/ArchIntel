@@ -33,6 +33,17 @@ class GapType(str, Enum):
     MISSING_HEALTH_CHECK = "missing_health_check"
     MISSING_LOGGING = "missing_logging"
     ENV_VAR_UNDOCUMENTED = "env_var_undocumented"
+    # coverage additions
+    SHADOW_IMPORT = "shadow_import"
+    ALWAYS_PASSING_TEST = "always_passing_test"
+    UNREAD_CONFIG_KEY = "unread_config_key"
+    # staleness additions
+    REVERT_RISK = "revert_risk"
+    VELOCITY_SLOWDOWN = "velocity_slowdown"
+    # infrastructure additions
+    MISSING_MIGRATION = "missing_migration"
+    # consistency additions
+    INCONSISTENT_API_NAMING = "inconsistent_api_naming"
     # optimization (structural quality)
     GOD_FUNCTION = "god_function"
     NPLUS1_QUERY = "nplus1_query"
@@ -63,6 +74,17 @@ class Severity(str, Enum):
 
 # Family of each gap type (single source of truth).
 GAP_FAMILY: dict[GapType, GapFamily] = {
+    # coverage additions
+    GapType.SHADOW_IMPORT: GapFamily.COVERAGE,
+    GapType.ALWAYS_PASSING_TEST: GapFamily.COVERAGE,
+    GapType.UNREAD_CONFIG_KEY: GapFamily.COVERAGE,
+    # staleness additions
+    GapType.REVERT_RISK: GapFamily.STALENESS,
+    GapType.VELOCITY_SLOWDOWN: GapFamily.STALENESS,
+    # infrastructure additions
+    GapType.MISSING_MIGRATION: GapFamily.INFRASTRUCTURE,
+    # consistency additions
+    GapType.INCONSISTENT_API_NAMING: GapFamily.CONSISTENCY,
     # coverage
     GapType.UNTESTED: GapFamily.COVERAGE,
     GapType.UNDOCUMENTED: GapFamily.COVERAGE,

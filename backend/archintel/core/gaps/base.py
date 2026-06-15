@@ -26,9 +26,16 @@ class GapContext:
     max_in_degree: int = 1
     newest_ts: int = 0
     max_churn: int = 1   # max churn_count seen in this repo (for normalization)
+    reverted_files: frozenset[str] = field(default_factory=frozenset)  # files touched by revert commits
 
     @classmethod
-    def build(cls, repo_id: str, chunks: list[Chunk]) -> GapContext:
+    def build(
+        cls,
+        repo_id: str,
+        chunks: list[Chunk],
+        *,
+        reverted_files: frozenset[str] | None = None,
+    ) -> GapContext:
         by_id = {c.chunk_id: c for c in chunks}
         known = {short_name(c.symbol_path) for c in chunks}
         max_in = max((len(c.called_by) for c in chunks), default=0) or 1
@@ -38,6 +45,7 @@ class GapContext:
             repo_id=repo_id, chunks=chunks, by_id=by_id,
             known_short_names=known, max_in_degree=max_in, newest_ts=newest,
             max_churn=max_churn,
+            reverted_files=reverted_files or frozenset(),
         )
 
     def impact(self, chunk: Chunk) -> float:
