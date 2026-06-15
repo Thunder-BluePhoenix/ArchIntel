@@ -25,7 +25,20 @@ export default function SettingsPage({ params }: { params: { repoId: string } })
   );
 }
 
-const INTEGRATION_META: Record<string, { label: string; description: string; tokenLabel: string; features: string[] }> = {
+interface IntegrationMeta {
+  label: string;
+  description: string;
+  tokenLabel: string;
+  features: string[];
+  howToGet: {
+    url: string;
+    urlLabel: string;
+    steps: string[];
+    scopeNote?: string;
+  };
+}
+
+const INTEGRATION_META: Record<string, IntegrationMeta> = {
   github: {
     label: "GitHub",
     tokenLabel: "Personal Access Token",
@@ -35,6 +48,19 @@ const INTEGRATION_META: Record<string, { label: string; description: string; tok
       "Revert → issue root-cause links",
       "Contributor activity stats",
     ],
+    howToGet: {
+      url: "https://github.com/settings/tokens/new",
+      urlLabel: "github.com → Settings → Tokens",
+      steps: [
+        "Go to GitHub → Profile photo → Settings",
+        "Scroll to Developer settings → Personal access tokens → Tokens (classic)",
+        'Click "Generate new token (classic)"',
+        'Give it a name like "ArchIntel" and set an expiry',
+        "Under Scopes, check: repo (full) + read:user + read:org",
+        "Click Generate token and paste it here",
+      ],
+      scopeNote: "Minimum scopes needed: repo, read:user",
+    },
   },
   linear: {
     label: "Linear",
@@ -45,6 +71,18 @@ const INTEGRATION_META: Record<string, { label: string; description: string; tok
       "In-progress ticket sidebar",
       "Cycle velocity correlation",
     ],
+    howToGet: {
+      url: "https://linear.app/settings/api",
+      urlLabel: "linear.app → Settings → API",
+      steps: [
+        "Open Linear and click your workspace name (top-left)",
+        "Go to Settings → Security & access → API keys",
+        'Click "Create key", give it a label like "ArchIntel"',
+        "Copy the key immediately — it won't be shown again",
+        "Paste it here",
+      ],
+      scopeNote: "The key inherits your Linear account read permissions.",
+    },
   },
 };
 
@@ -83,6 +121,52 @@ function IntegrationsPanel() {
   );
 }
 
+function InfoPopover({ meta, onClose }: { meta: IntegrationMeta; onClose: () => void }) {
+  return (
+    <div className="mt-3 rounded-lg border border-neutral-700 bg-neutral-900 p-4 text-xs space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-medium text-neutral-200">
+          How to get a {meta.label} {meta.tokenLabel}
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-neutral-500 hover:text-neutral-300 text-sm leading-none"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+
+      <ol className="space-y-1.5 text-neutral-400 list-none">
+        {meta.howToGet.steps.map((step, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="shrink-0 font-mono text-neutral-600">{i + 1}.</span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+
+      {meta.howToGet.scopeNote && (
+        <p className="text-neutral-500 border-t border-neutral-800 pt-2">
+          <span className="text-neutral-400 font-medium">Scope: </span>
+          {meta.howToGet.scopeNote}
+        </p>
+      )}
+
+      <a
+        href={meta.howToGet.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-neutral-300 hover:bg-neutral-700 hover:text-white transition-colors"
+      >
+        Open {meta.howToGet.urlLabel}
+        <span className="text-neutral-500">↗</span>
+      </a>
+    </div>
+  );
+}
+
 function IntegrationRow({
   name,
   meta,
@@ -90,11 +174,12 @@ function IntegrationRow({
   onChanged,
 }: {
   name: string;
-  meta: typeof INTEGRATION_META[string] | undefined;
+  meta: IntegrationMeta | undefined;
   isConfigured: boolean;
   onChanged: () => void;
 }) {
   const [showInput, setShowInput] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -159,10 +244,30 @@ function IntegrationRow({
         <div className="flex items-center gap-2 shrink-0 text-sm">
           {!showInput && (
             <button
-              onClick={() => { setShowInput(true); setFeedback(null); }}
+              onClick={() => {
+                setShowInput(true);
+                // auto-open guide when first connecting (not when rotating — user already knows)
+                if (!isConfigured) setShowInfo(true);
+                setFeedback(null);
+              }}
               className="text-neutral-400 hover:text-neutral-200 underline"
             >
               {isConfigured ? "Rotate" : "Connect"}
+            </button>
+          )}
+          {/* Info button — shows step-by-step guide for getting the token */}
+          {!showInput && meta && (
+            <button
+              type="button"
+              onClick={() => setShowInfo((v) => !v)}
+              title={`How to get a ${meta.label} ${meta.tokenLabel}`}
+              className={`flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-bold transition-colors ${
+                showInfo
+                  ? "border-neutral-500 bg-neutral-700 text-neutral-200"
+                  : "border-neutral-700 text-neutral-500 hover:border-neutral-500 hover:text-neutral-300"
+              }`}
+            >
+              ?
             </button>
           )}
           {isConfigured && !showInput && (
@@ -176,6 +281,10 @@ function IntegrationRow({
           )}
         </div>
       </div>
+
+      {showInfo && meta && (
+        <InfoPopover meta={meta} onClose={() => setShowInfo(false)} />
+      )}
 
       {showInput && (
         <form

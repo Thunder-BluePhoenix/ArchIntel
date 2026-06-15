@@ -26,7 +26,8 @@ class GapContext:
     max_in_degree: int = 1
     newest_ts: int = 0
     max_churn: int = 1   # max churn_count seen in this repo (for normalization)
-    reverted_files: frozenset[str] = field(default_factory=frozenset)  # files touched by revert commits
+    # files touched by any revert commit — used by RevertRiskDetector
+    reverted_files: frozenset[str] = field(default_factory=frozenset)
 
     @classmethod
     def build(

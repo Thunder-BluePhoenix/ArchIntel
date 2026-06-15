@@ -18,7 +18,6 @@ from archintel.core.ingestion.cloner import Cloner
 from archintel.core.ingestion.discovery import Discovery
 from archintel.core.ingestion.history import CommitHistoryStore
 from archintel.core.ingestion.pipeline import IngestionPipeline
-from archintel.core.store.integrationstore import IntegrationStore
 from archintel.core.models.chat import ChatRequest, ChatResponse
 from archintel.core.models.chunk import Chunk
 from archintel.core.models.chunkview import ChunkView
@@ -41,6 +40,7 @@ from archintel.core.store.episodestore import EpisodeStore
 from archintel.core.store.gapstore import GapPage, GapStore
 from archintel.core.store.groupstore import GroupStore
 from archintel.core.store.healthstore import HealthStore
+from archintel.core.store.integrationstore import IntegrationStore
 from archintel.core.store.qualitystore import QualityStore
 from archintel.core.store.registry import RepoRegistry
 

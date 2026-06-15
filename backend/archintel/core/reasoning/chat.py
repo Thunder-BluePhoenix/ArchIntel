@@ -103,7 +103,9 @@ class ChatOrchestrator:
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → 429
-        prompt, citations, gaps_referenced, hole_out, commit_snippets = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out, commit_snippets = (
+            self._prepare(req, repo_name, commit_sha)
+        )
         completion = self._llm.complete(
             [{"role": "user", "content": prompt}],
             system=ACTIVE_SYSTEM_PROMPT,
@@ -134,7 +136,9 @@ class ChatOrchestrator:
         started = time.time()
         if self._meter is not None:
             self._meter.check_user_budget()  # raises CostCapError → surfaced as SSE error/429
-        prompt, citations, gaps_referenced, hole_out, commit_snippets = self._prepare(req, repo_name, commit_sha)
+        prompt, citations, gaps_referenced, hole_out, commit_snippets = (
+            self._prepare(req, repo_name, commit_sha)
+        )
         yield "citations", citations
 
         parts: list[str] = []

@@ -297,7 +297,9 @@ class VelocitySlowdownDetector:
                 ),
                 confidence=0.55,
                 impact=ctx.impact(anchor),
-                recency_factor=_recency_factor(ctx.newest_ts - (c.last_modified_ts or ctx.newest_ts)),
+                recency_factor=_recency_factor(
+                    ctx.newest_ts - (c.last_modified_ts or ctx.newest_ts)
+                ),
                 churn_factor=ctx.churn_factor(anchor),
                 evidence=[ctx.evidence_for(anchor)],
             ))
