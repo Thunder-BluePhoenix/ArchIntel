@@ -269,14 +269,15 @@ class IngestionPipeline:
             log.info("ingest.gaps", repo_id=repo_id, gaps=len(gaps), health=health.overall)
 
             # ── health-delta notification (docs/18 §18.4) ──
-            notify_health_delta(
-                repo_name=f"{record.owner}/{record.name}",
-                commit_sha=cloned.commit_sha or "",
-                before=prev_health.overall if prev_health else None,
-                after=health.overall,
-                webhook_url=self._notify_url,
-                min_delta=self._notify_delta,
-            )
+            if health.overall is not None:
+                notify_health_delta(
+                    repo_name=f"{record.owner}/{record.name}",
+                    commit_sha=cloned.commit_sha or "",
+                    before=prev_health.overall if prev_health else None,
+                    after=health.overall,
+                    webhook_url=self._notify_url,
+                    min_delta=self._notify_delta,
+                )
 
             # ── finalize ──
             languages = Counter(c.language.value for c in chunks)

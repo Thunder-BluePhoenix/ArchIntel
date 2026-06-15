@@ -187,7 +187,7 @@ class ChromaStore:
             )
             centroid_col.upsert(
                 ids=["centroid"],
-                embeddings=[centroid],
+                embeddings=[centroid],  # type: ignore[arg-type]  # chromadb stub too strict
                 documents=["centroid"],
                 metadatas=[{"repo_id": repo_id}],
             )
@@ -198,9 +198,10 @@ class ChromaStore:
     def get_centroid(self, repo_id: str) -> list[float] | None:
         """Return the cached centroid vector, or None if not yet computed."""
         try:
+            from typing import Any, cast
             col = self._client.get_collection(collection_name(repo_id) + "__centroid")
-            result = col.get(ids=["centroid"], include=["embeddings"])
-            vecs = result.get("embeddings") or []
-            return vecs[0] if vecs else None
+            result: Any = col.get(ids=["centroid"], include=cast(Any, ["embeddings"]))
+            vecs: Any = result.get("embeddings") or []
+            return [float(x) for x in vecs[0]] if vecs else None
         except Exception:  # noqa: BLE001
             return None
