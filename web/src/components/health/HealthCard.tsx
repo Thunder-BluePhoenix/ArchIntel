@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { api } from "@/lib/api";
 import type { HealthDragger, HealthReport, HealthTrendPoint } from "@/lib/types";
 
 function tier(score: number | null | undefined): string {
@@ -37,6 +38,8 @@ export function HealthCard({ repoId, report }: { repoId: string; report: HealthR
             {overall == null ? "—" : Math.round(overall)}
           </div>
           <div className="mt-1 text-xs text-neutral-500">health</div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- dynamic SVG badge from the API */}
+          <img src={api.repoHealthBadgeUrl(repoId)} alt="health badge" className="mt-3 h-5" />
         </div>
         <div className="flex-1 space-y-2">
           {SUBS.map(({ key, label }) => {

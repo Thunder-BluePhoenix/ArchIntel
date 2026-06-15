@@ -60,6 +60,19 @@ export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: stri
                 ))}
               </div>
             )}
+            {turn.role === "assistant" && !turn.streaming && (
+              (turn.gaps_referenced?.length || turn.cost) ? (
+                <div className="mt-2 flex gap-3 text-[11px] text-neutral-500">
+                  {turn.gaps_referenced && turn.gaps_referenced.length > 0 && (
+                    <span title="Gaps surfaced in this answer">
+                      ⚑ {turn.gaps_referenced.length} gap
+                      {turn.gaps_referenced.length === 1 ? "" : "s"} referenced
+                    </span>
+                  )}
+                  {turn.cost ? <span title="Estimated LLM cost">${turn.cost.toFixed(4)}</span> : null}
+                </div>
+              ) : null
+            )}
           </div>
         </div>
       ))}

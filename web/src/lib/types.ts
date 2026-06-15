@@ -105,6 +105,8 @@ export interface ChatResponse {
   usage: Record<string, number>;
   latency_ms: number;
   hole_signal?: HoleSignal | null;
+  gaps_referenced?: string[];
+  estimated_cost_usd?: number;
 }
 
 // SSE event payloads emitted by POST /chat?stream=true (docs/05 §5.3).
@@ -277,6 +279,84 @@ export interface RepoCostReport {
   embed_tokens: number;
   llm_prompt_tokens: number;
   llm_completion_tokens: number;
+}
+
+// ── Providers (GET /providers, Phase 7) ──
+export interface ProviderCapabilities {
+  streaming: boolean;
+  tools: boolean;
+  vision: boolean;
+  context_window: number;
+  max_output_tokens: number;
+}
+export interface ProviderInfo {
+  name: string;
+  model: string;
+  configured: boolean;
+  capabilities: ProviderCapabilities;
+}
+export interface ProvidersInfo {
+  active: string[];
+  embedder: string;
+  providers: ProviderInfo[];
+}
+
+// ── Cost summary (GET /cost/summary, docs/20) ──
+export interface CostSummary {
+  total_usd: number;
+  period: string;
+  by_repo: CostBucket[];
+  by_provider: CostBucket[];
+  by_operation: CostBucket[];
+}
+
+// ── Group gaps (GET /repo-groups/{id}/gaps, docs/13 §13.5) ──
+export interface GroupGaps {
+  group_id: string;
+  per_repo: { repo_id: string; name: string; total: number; by_severity: Record<string, number> }[];
+  cross_service: string[];
+}
+
+// ── Diff-aware / PR-review chat (POST /diff-chat, docs/16) ──
+export type ChangeStatus = "added" | "changed" | "deleted" | "unchanged";
+export interface DiffStats {
+  files_changed: number;
+  additions: number;
+  deletions: number;
+}
+export interface BlastRadius {
+  direct_callers: string[];
+  indirect_callers: string[];
+  untested_callers: string[];
+  summary: string;
+}
+export interface GapDelta {
+  introduced: Gap[];
+  resolved: Gap[];
+}
+export interface DiffCitation extends Citation {
+  change_status: ChangeStatus;
+}
+export interface DiffChatRequest {
+  repo_id: string;
+  message: string;
+  diff?: string | null;
+  base?: string | null;
+  head?: string | null;
+  pr_url?: string | null;
+  top_k?: number;
+  stream?: boolean;
+}
+export interface DiffChatResponse {
+  repo_id: string;
+  answer: string;
+  citations: DiffCitation[];
+  diff_stats: DiffStats;
+  blast_radius: BlastRadius;
+  gap_delta: GapDelta;
+  provider_used: string;
+  model_used: string;
+  estimated_cost_usd: number;
 }
 
 export interface ApiError {

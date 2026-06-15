@@ -5,13 +5,18 @@ import type {
   ChatRequest,
   ChatResponse,
   ChunkView,
+  CostSummary,
+  DiffChatRequest,
+  DiffChatResponse,
   GapsResponse,
   GraphQueryResult,
   GraphSlice,
+  GroupGaps,
   GroupGraph,
   HealthReport,
   IndexRequest,
   IndexResponse,
+  ProvidersInfo,
   RepoCostReport,
   RepoGroup,
   RepoStatus,
@@ -77,6 +82,29 @@ export const api = {
     return request<RepoCostReport>(`/cost/repo/${encodeURIComponent(repoId)}`);
   },
 
+  // Global spend summary (docs/20 §20.4)
+  costSummary(): Promise<CostSummary> {
+    return request<CostSummary>("/cost/summary");
+  },
+
+  // Configured LLM/embedding providers + capabilities (Phase 7)
+  providers(): Promise<ProvidersInfo> {
+    return request<ProvidersInfo>("/providers");
+  },
+
+  // PR / diff-aware review (docs/16). Non-streaming.
+  diffChat(body: DiffChatRequest): Promise<DiffChatResponse> {
+    return request<DiffChatResponse>("/diff-chat", {
+      method: "POST",
+      body: JSON.stringify({ ...body, stream: false }),
+    });
+  },
+
+  // SVG health badge URL for embedding in an <img> (docs/17 §17.4)
+  repoHealthBadgeUrl(repoId: string): string {
+    return `${BASE}/repo-health/${encodeURIComponent(repoId)}/badge`;
+  },
+
   graphQuery(repoId: string, question: string, confirm = false): Promise<GraphQueryResult> {
     return request<GraphQueryResult>("/graph-query", {
       method: "POST",
@@ -95,8 +123,34 @@ export const api = {
     });
   },
 
+  listGroups(): Promise<RepoGroup[]> {
+    return request<RepoGroup[]>("/repo-groups");
+  },
+
+  getGroup(groupId: string): Promise<RepoGroup> {
+    return request<RepoGroup>(`/repo-groups/${encodeURIComponent(groupId)}`);
+  },
+
+  addGroupMember(groupId: string, repoId: string): Promise<RepoGroup> {
+    return request<RepoGroup>(`/repo-groups/${encodeURIComponent(groupId)}/members`, {
+      method: "POST",
+      body: JSON.stringify({ repo_id: repoId }),
+    });
+  },
+
+  removeGroupMember(groupId: string, repoId: string): Promise<RepoGroup> {
+    return request<RepoGroup>(
+      `/repo-groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(repoId)}`,
+      { method: "DELETE" },
+    );
+  },
+
   repoGroupGraph(groupId: string): Promise<GroupGraph> {
     return request<GroupGraph>(`/repo-groups/${encodeURIComponent(groupId)}/graph`);
+  },
+
+  repoGroupGaps(groupId: string): Promise<GroupGaps> {
+    return request<GroupGaps>(`/repo-groups/${encodeURIComponent(groupId)}/gaps`);
   },
 
   repoGraph(
