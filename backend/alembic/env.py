@@ -7,6 +7,7 @@ target the same DB the app uses. Runs in offline or online mode.
 from __future__ import annotations
 
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
 
@@ -20,6 +21,10 @@ if config.config_file_name is not None:
 
 # Resolve the SQLite URL from Settings (overridable via SQLITE_PATH env).
 _db_path = get_settings().sqlite_path
+
+# Ensure the parent directory exists — SQLite cannot create missing ancestors.
+Path(_db_path).parent.mkdir(parents=True, exist_ok=True)
+
 config.set_main_option("sqlalchemy.url", f"sqlite:///{_db_path}")
 
 # Phase 0 uses raw SQL DDL (no SQLAlchemy models), so there is no autogenerate target.
