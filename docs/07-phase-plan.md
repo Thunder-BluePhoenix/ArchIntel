@@ -153,10 +153,62 @@ Incremental delivery. Each phase ends with something runnable and testable. Earl
 
 ---
 
+## Phase 11 — MCP Server {#phase-11}
+
+**Goal:** expose ArchIntel's full intelligence stack as a Model Context Protocol server so any
+MCP-aware client (Claude Desktop, Cursor, CI pipelines) can call its tools without touching
+the web UI.
+
+**Build**
+- `backend/archintel/mcp/server.py` — FastMCP app, tool + resource + prompt registration.
+- `mcp/tools/` — 12 tools across repos/intelligence/health/review (see [doc 30](30-mcp-server.md)).
+- `mcp/resources.py` — 6 `archintel://` URI handlers (gaps, health, graph, history, chunk, repos).
+- `mcp/prompts.py` — 4 reusable prompt templates (onboard_dev, review_codebase, debug_with_history, find_owners).
+- `pyproject.toml` script entry `archintel-mcp` (`uvx archintel-mcp` zero-install).
+- Settings page: auto-generated `claude_desktop_config.json` snippet with real paths.
+- Import-linter contract: `mcp/` must not import `api/`, `jobs/`, or `fastapi`.
+
+**Done-when:** `uvx archintel-mcp` starts; Claude Desktop connects and lists all 12 tools;
+`archintel_chat`, `archintel_list_gaps`, and `archintel_review_pr` return correct results for
+an indexed repo; all 6 resources resolve; Settings page renders the install snippet.
+
+**Risks:** FastMCP API churn (pin version); `review_pr` latency (return job_id, poll); Chroma
+path config in sidecar mode.
+
+---
+
+## Phase 12 — MCP Client + Provider Adapter + Agent Loop {#phase-12}
+
+**Goal:** make ArchIntel's own chat an **agentic loop** driven by any LLM provider (Groq,
+Claude, OpenAI, Ollama) via a built-in MCP client — no dependency on Claude Desktop.
+
+**Build**
+- `core/agent/types.py` — `Message`, `MCPTool`, `ToolCall`, `FinalAnswer`, `AgentResult`, `AgentEvent`.
+- `core/agent/loop.py` — `AgentLoop` (sync `run` + async `stream`; `max_rounds` guard).
+- `core/agent/mcp_client.py` — `MCPClient` (in-process, stdio, HTTP/SSE transports).
+- `core/agent/registry.py` — `MCPRegistry` (aggregates ArchIntel + external MCP servers).
+- `core/agent/adapters/` — `ToolCallingAdapter` Protocol + `GroqAdapter`, `AnthropicAdapter`, `OpenAIAdapter`, `OllamaAdapter`.
+- `api/routes_agent.py` — `POST /agent-chat` (SSE stream of `AgentEvent`s), `GET /agent/providers`.
+- Web: chat mode toggle (RAG | Agent), `ToolCallCard.tsx` collapsible, `AgentProvidersPanel` in Settings.
+- CLI: `archintel agent chat` streams tool panels + tokens in Rich.
+- External MCP servers wired via `MCP_SERVERS` env (GitHub, Linear, filesystem).
+- Cost tracking: each LLM call in the loop appends a `cost_event`.
+
+**Done-when:** `POST /agent-chat` with Groq answers "what are the top coverage gaps?" using
+`archintel_list_gaps` + `archintel_gap_detail` automatically; `OllamaAdapter` works fully
+offline; GitHub MCP connected → PR-description answer cites both GitHub + gap delta; web
+Agent mode shows tool-call cards between tokens; cost tracked per run.
+
+**Risks:** LLM tool-calling quality varies by model (document model recommendations); external
+MCP subprocess lifecycle (supervise + timeout); latency (stream tool cards so UI shows
+progress); cost blow-up (`max_rounds` + per-run cap).
+
+---
+
 ## Cross-cutting (every phase)
 - **Tests:** unit (chunker/resolver/detectors) + integration (full ingest of fixture repos) grow with each phase.
 - **Type sync:** regenerate `shared/schema/openapi.json` + `shared/ts` whenever the API changes.
-- **Layering rule enforced:** `core/` imports no web framework (keeps Phases 6 & 8 thin).
+- **Layering rule enforced:** `core/` imports no web framework (keeps Phases 6, 8, 11 & 12 thin).
 - **Observability:** structured logs + per-stage timing from Phase 0; provider/usage metrics from Phase 7.
 
 ## Dependency graph of phases
@@ -166,4 +218,6 @@ P0 ──> P1 ──> P2 ──> P3 ──> P4
                  └──> P6
        P0 ─────────────────> P7 (providers can land after P2; needed before P8 local-first)
 P3 + P6 + P7 ──────────────> P8
+P3 + P8 + P10 ─────────────> P11 (MCP Server needs gaps + graph + multi-repo)
+P11 + P7 ──────────────────> P12 (Agent Loop needs MCP Server tools + provider adapters)
 ```

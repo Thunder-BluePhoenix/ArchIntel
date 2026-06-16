@@ -9,12 +9,12 @@
 | | |
 |---|---|
 | **Project** | ArchIntel |
-| **Current phase** | 🎉 ALL 13 PHASES COMPLETE (0–10) |
-| **Overall progress** | `██████████` 98% |
-| **Last updated** | 2026-06-09 17:44 UTC (via `scripts/tracker.py`) |
+| **Current phase** | Phase 11 — MCP Server |
+| **Overall progress** | `██████████` 87% |
+| **Last updated** | 2026-06-16 |
 | **Updated by** | _(blank)_ |
 
-**Progress math:** 13 phases (0, 1, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10), each worth ~7.7%. A phase counts toward progress only when its status is ✅ COMPLETE (in-progress phases do not partially count, to keep the bar honest). Update the bar from the status table below: `filled = round(complete_count / 13 * 10)` blocks. _(The `.5` phases — 2.5 cost tracking, 3.5 repo health — are thin layers introduced by docs 17/20; they count as full phases here for tracking purposes.)_
+**Progress math:** 15 phases (0, 1, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12), each worth ~6.7%. A phase counts toward progress only when its status is ✅ COMPLETE (in-progress phases do not partially count, to keep the bar honest). Update the bar from the status table below: `filled = round(complete_count / 15 * 10)` blocks.
 
 ### Quick status summary
 
@@ -33,6 +33,8 @@
 | 8 | SynapseOS memory module interface | ✅ COMPLETE |
 | 9 | Diff-aware chat + webhook re-index ([docs 16](16-diff-aware-chat.md)/[18](18-webhook-reindex.md)) | ✅ COMPLETE |
 | 10 | Multi-repo support + NL graph queries ([docs 13](13-multi-repo.md)/[19](19-nl-graph-queries.md)) | ✅ COMPLETE |
+| 11 | MCP Server — tools, resources, prompts, distribution ([doc 30](30-mcp-server.md)) | ⬜ NOT STARTED |
+| 12 | MCP Client + Provider Adapter + Agent Loop ([doc 31](31-mcp-client-agent-loop.md)) | ⬜ NOT STARTED |
 
 **Legend:** ⬜ NOT STARTED · 🔄 IN PROGRESS · ✅ COMPLETE · ❌ BLOCKED
 
@@ -811,6 +813,92 @@ Consolidated from every phase's "Risks" in the [Phase Plan](07-phase-plan.md). U
 | 0+ | Prompt injection via malicious repo content | Untrusted-data framing in prompts + ingestion sanitization pass ([doc 25 §2/§10](25-prompt-library.md#10-known-failure-modes-per-prompt), [doc 14 §14.5](14-security.md#145-prompt-injection-via-repo-content)) | open |
 | 2 | LLM **streaming cutoff** mid-response | Explicit terminal `done` event → cutoff detectable; SSE reconnect + partial-answer handling ([doc 26 §3e](26-failure-modes.md)) | open |
 | 5 | MV3 service worker termination mid-session | Stateless worker; durable state in IndexedDB; rehydrate + reconnect on respawn ([doc 26 §5a](26-failure-modes.md), [doc 15 §15.2](15-chrome-extension-offline.md#152-local-cache-design)) | open |
+
+| 11 | FastMCP API churn (pre-1.0) | Pin version; wrap in thin adapter | open |
+| 11 | `review_pr` latency (clone + gap detect) | Return job_id immediately; poll for result | open |
+| 11 | Chroma not accessible in sidecar | Document path config; health-check on startup | open |
+| 12 | LLM tool-calling quality varies by model | Test on real queries; document model recommendations | open |
+| 12 | External MCP subprocess lifecycle | Supervise + timeout per call; restart on crash | open |
+| 12 | Agent cost blow-up from long loops | `max_rounds` hard stop + per-run `AGENT_COST_CAP_USD` | open |
+| 12 | Circular tool calls (agent calls chat) | Exclude `archintel_chat` from agent-mode tool list | open |
+
+---
+
+### Phase 11 — MCP Server
+
+**Status:** ⬜ NOT STARTED  ·  **Planned after:** Phase 10 complete
+**Goal:** Expose ArchIntel's full intelligence stack as a Model Context Protocol server.
+**Spec:** [doc 30](30-mcp-server.md)
+
+**Tasks**
+- [ ] `backend/archintel/mcp/server.py` — FastMCP app, registration wiring
+- [ ] `mcp/tools/repos.py` — `archintel_index_repo`, `archintel_repo_status`, `archintel_list_repos`
+- [ ] `mcp/tools/intelligence.py` — `archintel_chat`, `archintel_list_gaps`, `archintel_gap_detail`, `archintel_repo_graph`, `archintel_repo_history`
+- [ ] `mcp/tools/health.py` — `archintel_health_score`, `archintel_cross_repo_chat`, `archintel_recall`
+- [ ] `mcp/tools/review.py` — `archintel_review_pr`
+- [ ] `mcp/resources.py` — 6 `archintel://` URI resource handlers
+- [ ] `mcp/prompts.py` — `onboard_dev`, `review_codebase`, `debug_with_history`, `find_owners`
+- [ ] `pyproject.toml` script entry `archintel-mcp`
+- [ ] Import-linter contract: `mcp/` must not import `api/`, `jobs/`, or `fastapi`
+- [ ] Settings page: auto-generated `claude_desktop_config.json` snippet with real paths
+- [ ] Unit tests: each tool returns correct shape; resources resolve
+- [ ] Integration test: Claude Desktop (or mcp dev inspector) lists all 12 tools + connects
+- [ ] Publish `archintel-mcp` to PyPI (`uvx archintel-mcp` zero-install)
+
+**Exit criteria**
+- `uvx archintel-mcp` starts without error; all 12 tools listed by the client.
+- `archintel_chat`, `archintel_list_gaps`, `archintel_review_pr` return correct results.
+- All 6 resources resolve via `archintel://` URIs.
+- All 4 prompts render without error.
+- Import-linter contract passes (`mcp/` is framework-free).
+- Settings page renders correct install snippet.
+
+**Phase metrics**
+- Files created: ___  ·  Tests written: ___  ·  Tests passing: ___
+
+---
+
+### Phase 12 — MCP Client + Provider Adapter + Agent Loop
+
+**Status:** ⬜ NOT STARTED  ·  **Planned after:** Phase 11 complete
+**Goal:** Built-in agentic loop driven by any LLM (Groq, Claude, OpenAI, Ollama) via an
+embedded MCP client — no dependency on Claude Desktop.
+**Spec:** [doc 31](31-mcp-client-agent-loop.md)
+
+**Tasks**
+- [ ] `core/agent/types.py` — `Message`, `MCPTool`, `ToolCall`, `FinalAnswer`, `AgentResult`, `AgentEvent`
+- [ ] `core/agent/loop.py` — `AgentLoop` (sync `run` + async `stream`; `max_rounds` guard)
+- [ ] `core/agent/mcp_client.py` — `MCPClient` (in-process, stdio, HTTP/SSE transports)
+- [ ] `core/agent/registry.py` — `MCPRegistry` (aggregates tool lists across servers)
+- [ ] `core/agent/adapters/base.py` — `ToolCallingAdapter` Protocol
+- [ ] `core/agent/adapters/groq.py` — `GroqAdapter` (OpenAI-compatible, ~identity mapping)
+- [ ] `core/agent/adapters/anthropic.py` — `AnthropicAdapter` (tool_use block translation)
+- [ ] `core/agent/adapters/openai.py` — `OpenAIAdapter`
+- [ ] `core/agent/adapters/ollama.py` — `OllamaAdapter` (local, zero external calls)
+- [ ] `api/routes_agent.py` — `POST /agent-chat` (SSE `AgentEvent` stream), `GET /agent/providers`
+- [ ] Web: chat mode toggle (RAG | Agent) in composer
+- [ ] Web: `ToolCallCard.tsx` — collapsible tool-call/result card between tokens
+- [ ] Web: `AgentProvidersPanel` in Settings → Providers
+- [ ] CLI: `archintel agent chat` + `archintel agent tools` + `archintel agent providers`
+- [ ] External MCP server wiring: GitHub, Linear via `MCP_SERVERS` env
+- [ ] Cost tracking: each LLM call in the loop appends a `cost_event`
+- [ ] Import-linter: `core/agent/` must not import `api/`, `mcp/`, or `fastapi`
+- [ ] Unit tests: each adapter maps tools correctly; loop terminates on `FinalAnswer` and on `max_rounds`
+- [ ] Integration test: Groq agent answers gap question using ≥2 tool calls
+- [ ] Integration test: `OllamaAdapter` completes with zero external network calls
+
+**Exit criteria**
+- `POST /agent-chat` with Groq answers a multi-tool question (list_gaps + gap_detail auto-called).
+- All four adapters (Groq / Anthropic / OpenAI / Ollama) produce the same answer structure.
+- `OllamaAdapter` works fully offline.
+- GitHub MCP connected: PR-description answer cites both GitHub content and ArchIntel gap delta.
+- Web Agent mode shows streaming tool-call cards; provider badge shown on answer.
+- CLI agent streams Rich panels + tokens.
+- Cost tracked per agent run.
+- Import-linter: `core/agent/` is framework-free.
+
+**Phase metrics**
+- Files created: ___  ·  Tests written: ___  ·  Tests passing: ___
 
 ---
 
