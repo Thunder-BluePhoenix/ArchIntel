@@ -9,8 +9,8 @@
 | | |
 |---|---|
 | **Project** | ArchIntel |
-| **Current phase** | Phase 11 — MCP Server |
-| **Overall progress** | `██████████` 87% |
+| **Current phase** | Phase 12 — MCP Client + Provider Adapter + Agent Loop |
+| **Overall progress** | `██████████` 93% |
 | **Last updated** | 2026-06-16 |
 | **Updated by** | _(blank)_ |
 
@@ -33,8 +33,8 @@
 | 8 | SynapseOS memory module interface | ✅ COMPLETE |
 | 9 | Diff-aware chat + webhook re-index ([docs 16](16-diff-aware-chat.md)/[18](18-webhook-reindex.md)) | ✅ COMPLETE |
 | 10 | Multi-repo support + NL graph queries ([docs 13](13-multi-repo.md)/[19](19-nl-graph-queries.md)) | ✅ COMPLETE |
-| 11 | MCP Server — tools, resources, prompts, distribution ([doc 30](30-mcp-server.md)) | ⬜ NOT STARTED |
-| 12 | MCP Client + Provider Adapter + Agent Loop ([doc 31](31-mcp-client-agent-loop.md)) | ⬜ NOT STARTED |
+| 11 | MCP Server — tools, resources, prompts, distribution ([doc 30](30-mcp-server.md)) | ✅ COMPLETE |
+| 12 | MCP Client + Provider Adapter + Agent Loop ([doc 31](31-mcp-client-agent-loop.md)) | 🔄 IN PROGRESS |
 
 **Legend:** ⬜ NOT STARTED · 🔄 IN PROGRESS · ✅ COMPLETE · ❌ BLOCKED
 

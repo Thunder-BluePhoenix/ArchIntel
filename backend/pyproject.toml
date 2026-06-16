@@ -20,7 +20,8 @@ dependencies = [
 ]
 
 [project.scripts]
-archintel-mcp = "archintel.mcp.server:main"
+archintel-mcp   = "archintel.mcp.server:main"
+archintel-agent = "archintel.cli.agent:main"
 
 [project.optional-dependencies]
 # Real semantic embeddings (Phase 1 production option). Heavy (pulls torch); opt-in.
