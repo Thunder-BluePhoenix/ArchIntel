@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
@@ -10,6 +11,8 @@ import httpx
 from archintel.core.agent.types import FinalAnswer, MCPTool, Message, ToolCall
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+_MAX_RETRIES = 4
+_RETRY_BASE_S = 2.0   # 2 s, 4 s, 8 s, 16 s
 
 
 class GroqAdapter:
@@ -64,6 +67,40 @@ class GroqAdapter:
             for t in tools
         ]
 
+    def _post_with_retry(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """POST to the completions endpoint; retry on 429 with exponential backoff."""
+        url = f"{self._base_url}/chat/completions"
+        headers = self._headers()
+        last_exc: Exception | None = None
+
+        for attempt in range(_MAX_RETRIES):
+            with httpx.Client(timeout=self._timeout) as client:
+                resp = client.post(url, headers=headers, json=payload)
+
+            if resp.status_code == 429:
+                # Honour retry-after header when present; fall back to backoff
+                retry_after = (
+                    resp.headers.get("retry-after")
+                    or resp.headers.get("x-ratelimit-reset-requests")
+                )
+                try:
+                    wait = float(retry_after) if retry_after else _RETRY_BASE_S * (2 ** attempt)
+                except (ValueError, TypeError):
+                    wait = _RETRY_BASE_S * (2 ** attempt)
+                wait = min(wait, 60.0)
+                last_exc = httpx.HTTPStatusError(
+                    f"429 rate-limited (retry {attempt + 1}/{_MAX_RETRIES}, waiting {wait:.0f}s)",
+                    request=resp.request,
+                    response=resp,
+                )
+                time.sleep(wait)
+                continue
+
+            resp.raise_for_status()
+            return resp.json()
+
+        raise last_exc or RuntimeError("Groq request failed after max retries")
+
     def complete_with_tools(
         self,
         messages: list[Message],
@@ -87,15 +124,7 @@ class GroqAdapter:
             payload["tools"] = self._to_openai_tools(tools)
             payload["tool_choice"] = "auto"
 
-        with httpx.Client(timeout=self._timeout) as client:
-            resp = client.post(
-                f"{self._base_url}/chat/completions",
-                headers=self._headers(),
-                json=payload,
-            )
-            resp.raise_for_status()
-
-        data = resp.json()
+        data = self._post_with_retry(payload)
         choice = data["choices"][0]
         msg = choice["message"]
         usage = data.get("usage", {})
