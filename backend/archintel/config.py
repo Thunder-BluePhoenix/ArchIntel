@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     # Empty ⇒ just use `llm_provider`. Each hop advances only on a *retryable* failure.
     llm_fallback_chain: str = ""
 
+    # ── Agent loop (doc 31) ──
+    agent_llm_provider: str = ""          # defaults to llm_provider when empty
+    agent_anthropic_model: str = "claude-sonnet-4-6"
+    agent_openai_model: str = "gpt-4o-mini"
+    agent_openai_api_key: str = ""
+    agent_ollama_model: str = "llama3.2"
+    agent_max_rounds: int = 8
+    agent_cost_cap_usd: float = 0.50      # per-run hard stop
+
     # ── Embeddings ──
     embedding_provider: str = "local"
     embedding_model: str = "hash-bow-512"

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ChatTurn } from "@/lib/hooks";
 import type { HoleSignal } from "@/lib/types";
 import { CitationCard } from "@/components/chat/CitationCard";
+import { ToolCallCard } from "@/components/chat/ToolCallCard";
 
 function CommitContext({ snippets }: { snippets: string[] }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +79,20 @@ export function MessageList({ turns, repoId }: { turns: ChatTurn[]; repoId: stri
             {turn.role === "assistant" && turn.hole_signal && (
               <HoleBanner signal={turn.hole_signal} />
             )}
-            {turn.role === "assistant" && turn.citations && turn.citations.length > 0 && (
+            {turn.role === "assistant" && turn.agentMode && turn.toolCalls && turn.toolCalls.length > 0 && (
+              <div className="mt-2 space-y-0.5">
+                {turn.toolCalls.map((tc, idx) => (
+                  <ToolCallCard key={idx} tc={tc} />
+                ))}
+              </div>
+            )}
+            {turn.role === "assistant" && turn.agentMode && !turn.streaming && turn.rounds !== undefined && (
+              <p className="mt-1 text-[11px] text-neutral-500">
+                {turn.rounds} agent round{turn.rounds === 1 ? "" : "s"}
+                {turn.cost ? ` · $${turn.cost.toFixed(4)}` : ""}
+              </p>
+            )}
+            {turn.role === "assistant" && !turn.agentMode && turn.citations && turn.citations.length > 0 && (
               <div className="mt-3 grid gap-1.5">
                 {turn.citations.map((c, idx) => (
                   <CitationCard key={c.chunk_id} citation={c} index={idx} repoId={repoId} />

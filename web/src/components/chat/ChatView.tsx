@@ -6,15 +6,18 @@ import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { RepoSelectorBar } from "@/components/RepoSelectorBar";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
-import { useChat, type ChatTurn } from "@/lib/hooks";
+import { useAgentChat, useChat, type ChatTurn } from "@/lib/hooks";
 import { newConversationId, useConversations } from "@/lib/session";
 import { useWorkspaceState, type WorkspaceState } from "@/lib/workspace";
+
+type ChatMode = "rag" | "agent";
 
 export function ChatView({ repoId }: { repoId: string }) {
   const ws = useWorkspaceState(repoId);
   const { conversations, save, get } = useConversations(repoId);
   const [convId, setConvId] = useState<string>(() => newConversationId());
   const [showHistory, setShowHistory] = useState(false);
+  const [mode, setMode] = useState<ChatMode>("rag");
 
   const initialTurns = (get(convId)?.turns as ChatTurn[]) ?? [];
 
@@ -24,6 +27,24 @@ export function ChatView({ repoId }: { repoId: string }) {
       <RepoSelectorBar ws={ws} />
 
       <div className="flex items-center gap-2 border-b border-neutral-800 px-6 py-1.5 text-xs">
+        {/* Mode toggle */}
+        <div className="flex rounded-md border border-neutral-700 overflow-hidden">
+          {(["rag", "agent"] as ChatMode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={
+                "px-3 py-1 capitalize transition-colors " +
+                (mode === m
+                  ? "bg-indigo-600 text-white"
+                  : "text-neutral-400 hover:text-neutral-200")
+              }
+            >
+              {m === "rag" ? "RAG" : "Agent"}
+            </button>
+          ))}
+        </div>
+
         <button
           onClick={() => setConvId(newConversationId())}
           className="rounded-md border border-neutral-700 px-2 py-1 text-neutral-300"
@@ -67,15 +88,36 @@ export function ChatView({ repoId }: { repoId: string }) {
             Group mode — answers fan out across {ws.selected.length} repos.
           </span>
         )}
+        {mode === "agent" && (
+          <span className="ml-auto text-indigo-400/80 font-medium">
+            Agent mode — uses tools to answer
+          </span>
+        )}
       </div>
 
-      {/* key={convId} remounts with fresh seeded turns when switching/creating a conversation */}
-      <ChatSession key={convId} ws={ws} convId={convId} initialTurns={initialTurns} onSave={save} />
+      {/* key={convId+mode} remounts on switch to avoid cross-contamination */}
+      {mode === "rag" ? (
+        <RAGChatSession
+          key={convId}
+          ws={ws}
+          convId={convId}
+          initialTurns={initialTurns}
+          onSave={save}
+        />
+      ) : (
+        <AgentChatSession
+          key={convId + "-agent"}
+          repoId={repoId}
+          convId={convId}
+          initialTurns={initialTurns}
+          onSave={save}
+        />
+      )}
     </div>
   );
 }
 
-function ChatSession({
+function RAGChatSession({
   ws,
   convId,
   initialTurns,
@@ -90,7 +132,6 @@ function ChatSession({
   const { turns, busy, send, stop } = useChat(primaryRepo, ws.groupId, initialTurns);
   const savedRef = useRef(0);
 
-  // persist after each completed exchange (not on every streamed token)
   useEffect(() => {
     if (!busy && turns.length > savedRef.current) {
       savedRef.current = turns.length;
@@ -107,6 +148,41 @@ function ChatSession({
       </div>
       <div className="mx-auto w-full max-w-3xl">
         <Composer busy={busy} onSend={send} onStop={stop} />
+      </div>
+    </>
+  );
+}
+
+function AgentChatSession({
+  repoId,
+  convId,
+  initialTurns,
+  onSave,
+}: {
+  repoId: string;
+  convId: string;
+  initialTurns: ChatTurn[];
+  onSave: (id: string, turns: ChatTurn[]) => void;
+}) {
+  const { turns, busy, send, stop } = useAgentChat(repoId, initialTurns);
+  const savedRef = useRef(0);
+
+  useEffect(() => {
+    if (!busy && turns.length > savedRef.current) {
+      savedRef.current = turns.length;
+      onSave(convId, turns);
+    }
+  }, [busy, turns, convId, onSave]);
+
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="mx-auto h-full max-w-3xl">
+          <MessageList turns={turns} repoId={repoId} />
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-3xl">
+        <Composer busy={busy} onSend={(msg) => send(msg)} onStop={stop} />
       </div>
     </>
   );
