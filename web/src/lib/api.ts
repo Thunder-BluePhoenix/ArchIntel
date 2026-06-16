@@ -2,6 +2,7 @@
 // rewrite proxy (next.config.mjs); set NEXT_PUBLIC_API_URL for production.
 
 import type {
+  AgentProvidersResponse,
   ChatRequest,
   ChatResponse,
   ChunkView,
@@ -224,6 +225,11 @@ export const api = {
     return request<IntegrationStatus>(`/settings/integrations/${encodeURIComponent(name)}`, {
       method: "DELETE",
     });
+  },
+
+  // Agent providers (doc 31)
+  agentProviders(): Promise<AgentProvidersResponse> {
+    return request<AgentProvidersResponse>("/agent/providers");
   },
 
   // Commit history (Layer 3 — Historical)

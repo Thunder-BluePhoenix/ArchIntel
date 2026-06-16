@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { WorkspaceNav } from "@/components/WorkspaceNav";
 import { api, ApiClientError } from "@/lib/api";
+import type { AgentProviderInfo } from "@/lib/types";
 
 export default function SettingsPage({ params }: { params: { repoId: string } }) {
   const { repoId } = params;
@@ -19,6 +20,8 @@ export default function SettingsPage({ params }: { params: { repoId: string } })
           <WebhookSecretPanel repoId={repoId} />
           <RepoCostPanel repoId={repoId} />
           <ProvidersPanel />
+          <AgentProvidersPanel />
+          <MCPServerPanel />
         </div>
       </div>
     </main>
@@ -552,5 +555,111 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="text-xs text-neutral-500">{label}</div>
       <div className="text-neutral-200">{value}</div>
     </div>
+  );
+}
+
+function AgentProvidersPanel() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["agent-providers"],
+    queryFn: () => api.agentProviders(),
+  });
+
+  const cred_env: Record<string, string> = {
+    groq: "GROQ_API_KEY",
+    anthropic: "ANTHROPIC_API_KEY",
+    openai: "AGENT_OPENAI_API_KEY",
+    ollama: "(none — local daemon)",
+  };
+
+  return (
+    <section className="rounded-lg border border-neutral-800 p-5 space-y-3">
+      <div>
+        <h2 className="font-medium text-neutral-200">Agent providers</h2>
+        <p className="mt-1 text-sm text-neutral-500">
+          LLM providers available to the agentic chat mode (doc 31). Set credentials via env vars,
+          then pick a provider with <code className="text-neutral-400">AGENT_LLM_PROVIDER</code>.
+        </p>
+      </div>
+      {isLoading && <p className="text-sm text-neutral-500">Loading…</p>}
+      {data && (
+        <div className="space-y-2">
+          <p className="text-xs text-neutral-500">
+            Default: <span className="text-neutral-300 font-mono">{data.default_provider || "groq"}</span>
+          </p>
+          <ul className="space-y-1.5">
+            {data.providers.map((p: AgentProviderInfo) => (
+              <li key={p.name} className="flex items-center gap-3 text-xs">
+                <span
+                  className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                    p.configured ? "bg-green-500" : "bg-neutral-600"
+                  }`}
+                />
+                <span className="w-20 text-neutral-300 font-mono">{p.name}</span>
+                <span className="text-neutral-500 truncate">{p.model}</span>
+                {!p.configured && (
+                  <span className="ml-auto shrink-0 text-neutral-600">
+                    set <code>{cred_env[p.name]}</code>
+                  </span>
+                )}
+                {p.configured && (
+                  <span className="ml-auto text-green-500 shrink-0">✓ ready</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function MCPServerPanel() {
+  const [copied, setCopied] = useState(false);
+
+  const snippet = JSON.stringify(
+    {
+      mcpServers: {
+        archintel: {
+          command: "uvx",
+          args: ["archintel-mcp"],
+          env: { GROQ_API_KEY: "your-key-here" },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  function copy() {
+    void navigator.clipboard.writeText(snippet);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <section className="rounded-lg border border-neutral-800 p-5 space-y-3">
+      <div>
+        <h2 className="font-medium text-neutral-200">MCP server</h2>
+        <p className="mt-1 text-sm text-neutral-500">
+          ArchIntel exposes 12 tools as an MCP server installable in Claude Desktop, Cursor,
+          or any MCP-compatible client (doc 30). Install with{" "}
+          <code className="text-neutral-400">uvx archintel-mcp</code>.
+        </p>
+      </div>
+      <div className="relative rounded-md border border-neutral-800 bg-neutral-950">
+        <pre className="overflow-x-auto p-4 text-xs text-neutral-400">{snippet}</pre>
+        <button
+          onClick={copy}
+          className="absolute right-2 top-2 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-400 hover:text-neutral-200 transition-colors"
+        >
+          {copied ? "Copied!" : "Copy"}
+        </button>
+      </div>
+      <p className="text-xs text-neutral-600">
+        Paste this into{" "}
+        <code className="text-neutral-500">~/Library/Application Support/Claude/claude_desktop_config.json</code>
+        {" "}and restart Claude Desktop.
+      </p>
+    </section>
   );
 }

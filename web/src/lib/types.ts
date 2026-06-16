@@ -389,3 +389,14 @@ export interface DiffChatResponse {
 export interface ApiError {
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
+
+export interface AgentProviderInfo {
+  name: string;
+  model: string;
+  configured: boolean;
+}
+
+export interface AgentProvidersResponse {
+  default_provider: string;
+  providers: AgentProviderInfo[];
+}

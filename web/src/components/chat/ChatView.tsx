@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { Composer } from "@/components/chat/Composer";
 import { MessageList } from "@/components/chat/MessageList";
 import { RepoSelectorBar } from "@/components/RepoSelectorBar";
 import { WorkspaceNav } from "@/components/WorkspaceNav";
+import { api } from "@/lib/api";
 import { useAgentChat, useChat, type ChatTurn } from "@/lib/hooks";
 import { newConversationId, useConversations } from "@/lib/session";
 import { useWorkspaceState, type WorkspaceState } from "@/lib/workspace";
@@ -113,6 +115,7 @@ export function ChatView({ repoId }: { repoId: string }) {
           onSave={save}
         />
       )}
+
     </div>
   );
 }
@@ -164,6 +167,12 @@ function AgentChatSession({
   initialTurns: ChatTurn[];
   onSave: (id: string, turns: ChatTurn[]) => void;
 }) {
+  const { data: providerData } = useQuery({
+    queryKey: ["agent-providers"],
+    queryFn: () => api.agentProviders(),
+  });
+
+  const [selectedProvider, setSelectedProvider] = useState("");
   const { turns, busy, send, stop } = useAgentChat(repoId, initialTurns);
   const savedRef = useRef(0);
 
@@ -174,15 +183,47 @@ function AgentChatSession({
     }
   }, [busy, turns, convId, onSave]);
 
+  const configuredProviders = providerData?.providers.filter((p) => p.configured) ?? [];
+
   return (
     <>
+      {/* Provider picker bar */}
+      {configuredProviders.length > 0 && (
+        <div className="border-b border-neutral-800/60 bg-neutral-950 px-6 py-1.5">
+          <div className="mx-auto flex max-w-3xl items-center gap-3 text-xs">
+            <span className="text-neutral-600">Provider</span>
+            <div className="flex gap-1">
+              {configuredProviders.map((p) => (
+                <button
+                  key={p.name}
+                  onClick={() => setSelectedProvider(p.name === selectedProvider ? "" : p.name)}
+                  className={
+                    "rounded px-2 py-0.5 font-mono transition-colors " +
+                    (selectedProvider === p.name || (!selectedProvider && p.name === providerData?.default_provider)
+                      ? "bg-indigo-600/30 text-indigo-300 ring-1 ring-indigo-500/40"
+                      : "text-neutral-500 hover:text-neutral-300")
+                  }
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <span className="text-neutral-700">
+              {configuredProviders.find(
+                (p) => p.name === (selectedProvider || providerData?.default_provider)
+              )?.model ?? ""}
+            </span>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mx-auto h-full max-w-3xl">
           <MessageList turns={turns} repoId={repoId} />
         </div>
       </div>
       <div className="mx-auto w-full max-w-3xl">
-        <Composer busy={busy} onSend={(msg) => send(msg)} onStop={stop} />
+        <Composer busy={busy} onSend={(msg) => send(msg, selectedProvider)} onStop={stop} />
       </div>
     </>
   );
