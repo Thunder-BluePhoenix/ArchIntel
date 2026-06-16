@@ -16,7 +16,11 @@ dependencies = [
   "tree-sitter>=0.23,<0.24",
   "tree-sitter-javascript>=0.23,<0.24",
   "tree-sitter-typescript>=0.23,<0.24",
+  "mcp[cli]>=1.0",
 ]
+
+[project.scripts]
+archintel-mcp = "archintel.mcp.server:main"
 
 [project.optional-dependencies]
 # Real semantic embeddings (Phase 1 production option). Heavy (pulls torch); opt-in.
@@ -72,6 +76,20 @@ include_external_packages = true
 name = "core is framework-free"
 type = "forbidden"
 source_modules = ["archintel.core"]
+forbidden_modules = [
+  "fastapi",
+  "starlette",
+  "uvicorn",
+  "archintel.api",
+  "archintel.jobs",
+  "archintel.deps",
+  "archintel.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "mcp surface is framework-free"
+type = "forbidden"
+source_modules = ["archintel.mcp"]
 forbidden_modules = [
   "fastapi",
   "starlette",
