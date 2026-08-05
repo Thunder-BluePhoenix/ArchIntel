@@ -68,7 +68,7 @@ ignore = ["UP042"]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 warn_unused_ignores = true
 ignore_missing_imports = true
 
