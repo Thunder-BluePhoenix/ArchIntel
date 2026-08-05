@@ -17,52 +17,118 @@ from archintel.core.models.gap import GapFamily, GapType
 
 _IMPORT_FROM_RE = re.compile(r"^\s*from\s+(\S+)\s+import\s+(.+)$")
 
-# Documented-parameter patterns across common docstring styles.
-_DOC_PARAM_RES = [
-    re.compile(r":param\s+(\w+)\s*:"),          # reST  :param name:
-    re.compile(r"@param\s+(\w+)"),               # JSDoc @param name
-    re.compile(r"^\s{2,}(\w+)\s*(?:\([^)]*\))?\s*:", re.MULTILINE),  # Google "  name: ..."
-]
+_REST_PARAM_RE = re.compile(r":param\s+(?:[^:]*\s)?\*{0,2}(\w+)\s*:")   # :param [type] name:
+_JSDOC_PARAM_RE = re.compile(r"@param\s+(?:\{[^}]*\}\s+)?\[?(\w+)")
+_SECTION_RE = re.compile(r"^\s*(Args|Arguments|Parameters|Params|Keyword Args|Keyword Arguments)"
+                         r"\s*:?\s*$")
+_NUMPY_RULE_RE = re.compile(r"^\s*-{3,}\s*$")
+_GOOGLE_ENTRY_RE = re.compile(r"^(\s+)\*{0,2}(\w+)\s*(?:\([^)]*\))?\s*:")
+_NUMPY_ENTRY_RE = re.compile(r"^(\s*)\*{0,2}(\w+)\s*:(?:\s|$)")
 # Backticked code-like tokens in docs (snake_case, CamelCase, or dotted paths).
 _DOC_REF_RE = re.compile(r"`([A-Za-z_][\w.]*[\w])`")
 _CODELIKE_RE = re.compile(r"(_|[a-z][A-Z]|\.)")
 
 
-def _signature_params(signature: str | None) -> set[str]:
-    """Extract parameter names from a rendered signature string."""
-    if not signature or "(" not in signature:
-        return set()
-    inner = signature[signature.index("(") + 1 : signature.rfind(")")] if ")" in signature else ""
-    params: set[str] = set()
-    for part in inner.split(","):
-        token = part.strip()
-        if not token or token in ("self", "cls", "*", "/"):
+def _documented_params(doc: str) -> set[str]:
+    """Param names a docstring documents: reST/JSDoc anywhere; Google/NumPy entries only
+    inside an Args/Parameters section (so prose lines ending in ':' aren't misread)."""
+    found = set(_REST_PARAM_RE.findall(doc)) | set(_JSDOC_PARAM_RE.findall(doc))
+    lines = doc.splitlines()
+    i = 0
+    while i < len(lines):
+        if not _SECTION_RE.match(lines[i]):
+            i += 1
             continue
-        token = token.lstrip("*")
-        name = re.split(r"[:=\s]", token, maxsplit=1)[0].strip()
-        if name and name.isidentifier():
-            params.add(name)
-    return params
+        header_indent = len(lines[i]) - len(lines[i].lstrip())
+        numpy = i + 1 < len(lines) and bool(_NUMPY_RULE_RE.match(lines[i + 1]))
+        j = i + (2 if numpy else 1)
+        entry_indent: int | None = None
+        while j < len(lines):
+            ln = lines[j]
+            if not ln.strip():
+                if not numpy:
+                    break
+                j += 1
+                continue
+            indent = len(ln) - len(ln.lstrip())
+            if indent < header_indent or (indent == header_indent and not numpy):
+                break  # dedent → section over
+            if numpy and j + 1 < len(lines) and _NUMPY_RULE_RE.match(lines[j + 1]):
+                break  # next NumPy section header
+            m = (_NUMPY_ENTRY_RE if numpy else _GOOGLE_ENTRY_RE).match(ln)
+            if m and (entry_indent is None or len(m.group(1)) == entry_indent):
+                entry_indent = len(m.group(1))
+                found.add(m.group(2))
+            j += 1
+        i = j
+    return found
+
+
+def _split_params(signature: str | None) -> list[str]:
+    """Top-level comma split of a signature's parameter list (bracket/quote aware)."""
+    if not signature or "(" not in signature:
+        return []
+    start = signature.index("(") + 1
+    depth, quote, buf, parts = 0, "", [], []
+    for ch in signature[start:]:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = ""
+            continue
+        if ch in "'\"":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append("".join(buf).strip())
+            buf = []
+            continue
+        buf.append(ch)
+    if "".join(buf).strip():
+        parts.append("".join(buf).strip())
+    return parts
+
+
+def _params(signature: str | None) -> list[tuple[str, str, bool]]:
+    """[(name, kind, has_default)]; kind: 'pos' | 'var' (*args) | 'kw' (**kwargs)."""
+    out: list[tuple[str, str, bool]] = []
+    for token in _split_params(signature):
+        if token in ("self", "cls", "*", "/") or not token:
+            continue
+        kind = "kw" if token.startswith("**") else "var" if token.startswith("*") else "pos"
+        name = re.split(r"[:=\s]", token.lstrip("*"), maxsplit=1)[0].strip()
+        if name and name.isidentifier() and name not in ("self", "cls"):
+            out.append((name, kind, "=" in token))
+    return out
+
+
+def _signature_params(signature: str | None) -> set[str]:
+    """Parameter names of a rendered signature (self/cls excluded)."""
+    return {n for n, _, _ in _params(signature)}
 
 
 class DocstringDriftDetector:
     name = "consistency.docstring_drift"
     family = GapFamily.CONSISTENCY
-    version = 1
+    version = 2
 
     def detect(self, ctx: GapContext) -> list[RawGap]:
         out: list[RawGap] = []
         for c in ctx.chunks:
             if c.type not in (ChunkType.FUNCTION, ChunkType.METHOD) or not c.docstring:
                 continue
-            documented: set[str] = set()
-            for rx in _DOC_PARAM_RES:
-                documented.update(rx.findall(c.docstring))
-            documented.discard("self")
-            documented.discard("cls")
+            documented = _documented_params(c.docstring) - {"self", "cls"}
             if not documented:
                 continue
-            actual = _signature_params(c.signature)
+            params = _params(c.signature)
+            if any(k == "kw" for _, k, _ in params):
+                continue  # **kwargs: documented extras are forwarded options, not drift
+            actual = {n for n, _, _ in params}
             phantom = documented - actual
             if phantom:
                 names = ", ".join(sorted(phantom))
@@ -114,10 +180,25 @@ class DocCodeDriftDetector:
         return out
 
 
+def _breaks_substitution(base_sig: str, sub_sig: str) -> bool:
+    """True if a caller written against the base signature could break on the override:
+    the override drops a base parameter (with no *args/**kwargs to absorb it) or adds a new
+    *required* parameter. Extra optional params / added **kwargs are compatible."""
+    base, sub = _params(base_sig), _params(sub_sig)
+    sub_names = {n for n, _, _ in sub}
+    sub_var = any(k == "var" for _, k, _ in sub)
+    sub_kw = any(k == "kw" for _, k, _ in sub)
+    base_names = {n for n, _, _ in base}
+    for n, k, _ in base:
+        if k == "pos" and n not in sub_names and not (sub_kw or sub_var):
+            return True
+    return any(k == "pos" and not d and n not in base_names for n, k, d in sub)
+
+
 class ContractDriftDetector:
     name = "consistency.contract_drift"
     family = GapFamily.CONSISTENCY
-    version = 1
+    version = 2
 
     def detect(self, ctx: GapContext) -> list[RawGap]:
         """A method overriding a base-class method with a divergent param set (docs/06 §6.5)."""
@@ -144,7 +225,9 @@ class ContractDriftDetector:
                     base_m = base_methods.get(mname)
                     if base_m is None or not sub_m.signature or not base_m.signature:
                         continue
-                    if _signature_params(sub_m.signature) != _signature_params(base_m.signature):
+                    if mname.startswith("__") and mname.endswith("__") and mname != "__call__":
+                        continue  # constructors etc. legitimately differ
+                    if _breaks_substitution(base_m.signature, sub_m.signature):
                         out.append(RawGap(
                             type=GapType.CONTRACT_DRIFT,
                             primary_chunk_id=sub_m.chunk_id,
@@ -162,7 +245,7 @@ class ContractDriftDetector:
 class TestCodeDriftDetector:
     name = "consistency.test_code_drift"
     family = GapFamily.CONSISTENCY
-    version = 1
+    version = 2
 
     def detect(self, ctx: GapContext) -> list[RawGap]:
         """A TEST chunk imports a name from a repo module that no longer exists (docs/06 §6.5)."""
@@ -172,9 +255,11 @@ class TestCodeDriftDetector:
             mod = mod.lstrip(".")
             return any(rm == mod or rm.endswith("." + mod) for rm in repo_modules)
 
+        known = ctx.module_level_names
         out: list[RawGap] = []
+        reported_files: set[str] = set()
         for c in ctx.chunks:
-            if c.type is not ChunkType.TEST:
+            if c.type is not ChunkType.TEST or c.file in reported_files:
                 continue
             missing: list[str] = []
             for imp in c.imports:
@@ -183,10 +268,11 @@ class TestCodeDriftDetector:
                     continue
                 for raw in m.group(2).split(","):
                     nm = raw.strip().split(" as ")[0].strip().strip("()")
-                    if nm and nm != "*" and nm not in ctx.known_short_names:
+                    if nm and nm != "*" and nm not in known:
                         missing.append(nm)
             missing = sorted(set(missing))
             if missing:
+                reported_files.add(c.file)  # imports are file-level: report once per file
                 names = ", ".join(f"`{n}`" for n in missing)
                 out.append(RawGap(
                     type=GapType.TEST_CODE_DRIFT,

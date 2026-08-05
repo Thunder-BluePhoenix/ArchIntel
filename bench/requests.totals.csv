@@ -1,0 +1,8 @@
+type,total
+always_passing_test,14
+doc_code_drift,18
+security_pattern,121
+shadow_import,7
+undocumented,41
+untested,45
+unused_import,3

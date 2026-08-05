@@ -17,7 +17,7 @@ from archintel.core.models.gap import GapType, Severity
 
 
 def mk(name, *, ctype=ChunkType.FUNCTION, exported=True, has_test=False, doc=None,
-       called_by=None, calls_out=None, code="def f(): ...", signature="()",
+       called_by=None, calls_out=None, code="def f():\n    return 1", signature="()",
        external_calls=None, entrypoint=False, ctype_doc_file="m.py", ts=None) -> Chunk:
     sp = f"m.{name}"
     return Chunk(

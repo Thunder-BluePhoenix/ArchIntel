@@ -13,13 +13,15 @@ from archintel.core.chunking.base import build_chunk
 from archintel.core.models.chunk import Chunk, ChunkType, Language
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+# reST: a title line followed by an underline of one repeated punctuation char.
+_RST_UNDERLINE_RE = re.compile(r"^([=\-~^\"'`#*+])\1{2,}\s*$")
 
 
 class DocChunker:
     """Chunk markdown files into per-heading DOC chunks."""
 
     def can_handle(self, path: str) -> bool:
-        return path.lower().endswith((".md", ".markdown"))
+        return path.lower().endswith((".md", ".markdown", ".rst"))
 
     def chunk(self, repo_id: str, path: str, source: str, embedding_model: str) -> list[Chunk]:
         if not source.strip():
@@ -27,7 +29,14 @@ class DocChunker:
         lines = source.splitlines()
         # Find heading line indices (0-based).
         sections: list[tuple[int, str]] = []  # (line_idx, heading_text)
+        rst = path.lower().endswith(".rst")
         for i, line in enumerate(lines):
+            if rst:
+                nxt = lines[i + 1] if i + 1 < len(lines) else ""
+                if (line.strip() and not _RST_UNDERLINE_RE.match(line)
+                        and _RST_UNDERLINE_RE.match(nxt) and len(nxt.strip()) >= len(line.strip())):
+                    sections.append((i, line.strip()))
+                continue
             m = _HEADING_RE.match(line)
             if m:
                 sections.append((i, m.group(2).strip()))

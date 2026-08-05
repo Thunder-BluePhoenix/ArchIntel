@@ -20,6 +20,8 @@ EXTENSION_LANGUAGE: dict[str, Language] = {
     ".ts": Language.TYPESCRIPT,
     ".tsx": Language.TSX,
     ".md": Language.MARKDOWN,
+    ".markdown": Language.MARKDOWN,
+    ".rst": Language.MARKDOWN,  # docs; reST headings handled by DocChunker
 }
 
 
