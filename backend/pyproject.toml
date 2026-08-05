@@ -2,6 +2,10 @@
 name = "archintel"
 version = "0.0.0"
 description = "ArchIntel — chat with any GitHub repository (backend + core engine)."
+license = "GPL-3.0-or-later"
+classifiers = [
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+]
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.111",

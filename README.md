@@ -195,6 +195,12 @@ make test && make lint && make typecheck && make layercheck   # the gates that m
 
 ---
 
+## 📜 License
+
+This project is licensed under the terms of the [GNU General Public License v3.0](LICENSE) (GPL-3.0).
+
+---
+
 <div align="center">
 
 _Built phase-by-phase against a 29-document design spec. Read [learning.md](learning.md) to understand every decision._
