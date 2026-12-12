@@ -50,3 +50,8 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# local agent/memory state from desktop tooling
+.claude-flow/
+.swarm/
+ruvector.db
