@@ -167,10 +167,10 @@ archintel-mcp = "archintel.mcp.server:main"
 ### server.py skeleton
 
 ```python
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer  # mcp>=2 (FastMCP in 1.x)
 from archintel.core.engine import ArchIntelEngine
 
-mcp = FastMCP("archintel")
+mcp = MCPServer("archintel")
 
 def get_engine() -> ArchIntelEngine:
     # singleton, same pattern as FastAPI engine dependency

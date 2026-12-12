@@ -11,16 +11,19 @@ import concurrent.futures
 import json
 from typing import Any
 
+from mcp.server.mcpserver import Context
+
 from archintel.core.agent.types import MCPTool
 
 
 class InProcessMCPClient:
     """Calls ArchIntel MCP tool functions directly (no subprocess or HTTP hop).
 
-    FastMCP stores Tool objects (not plain callables) in _tool_manager._tools.
+    MCPServer (mcp>=2) stores Tool objects (not plain callables) in _tool_manager._tools.
     Each Tool has .fn (the raw function), .description, .parameters (JSON schema),
-    and an async .run(arguments) method that handles sync/async uniformly.
-    We invoke via .run() and bridge the event-loop boundary when needed.
+    and an async .run(arguments, context) method that handles sync/async uniformly.
+    We invoke via .run() (raw result, not converted to MCP content) and bridge the
+    event-loop boundary when needed.
     """
 
     def __init__(self, mcp_app: Any) -> None:
@@ -44,7 +47,9 @@ class InProcessMCPClient:
             raise KeyError(f"Tool {name!r} not found")
 
         safe_args: dict[str, Any] = args or {}
-        coro = tool.run(safe_args)
+        # Same context MCPServer.call_tool builds when no request is in flight.
+        context = Context(mcp_server=self._mcp, subscriptions=self._mcp._subscriptions)
+        coro = tool.run(safe_args, context)
 
         try:
             # If there's already a running event loop (FastAPI / SSE route), we

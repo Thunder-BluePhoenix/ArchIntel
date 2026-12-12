@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from archintel.core.engine import ArchIntelEngine
-from archintel.core.models.chat import ChatRequest, ChatResponse
+from archintel.core.models.chat import ChatRequest, ChatResponse, Citation
 from archintel.deps import get_engine
 
 router = APIRouter()
@@ -37,7 +37,8 @@ async def chat(
         try:
             async for event, payload in engine.chat_stream(req):
                 if event == "citations":
-                    cites = [c.model_dump() for c in payload]  # type: ignore[union-attr]
+                    assert isinstance(payload, list)
+                    cites = [c.model_dump() for c in payload if isinstance(c, Citation)]
                     yield _sse("citations", json.dumps(cites)).encode()
                 elif event == "token":
                     yield _sse("token", json.dumps({"delta": payload})).encode()

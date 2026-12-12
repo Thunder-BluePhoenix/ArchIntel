@@ -99,7 +99,7 @@ async def github_webhook(
     # ── per-repo secret override (docs/18 §18.5): validate against repo-specific secret ──
     master_key = engine.settings.archintel_secret_key
     if master_key:
-        secret_enc = engine._registry.get_webhook_secret_enc(rec.repo_id)
+        secret_enc = engine.registry.get_webhook_secret_enc(rec.repo_id)
         if secret_enc:
             try:
                 repo_secret = decrypt(secret_enc, master_key)
@@ -141,10 +141,10 @@ async def github_webhook(
 def get_webhook_secret_status(
     repo_id: str,
     engine: ArchIntelEngine = Depends(get_engine),
-) -> WebhookSecretStatus:
+) -> WebhookSecretStatus | JSONResponse:
     """Returns whether a per-repo webhook secret is set (never returns the plaintext)."""
     if engine.registry.get(repo_id) is None:
-        return JSONResponse(  # type: ignore[return-value]
+        return JSONResponse(
             status_code=404,
             content={"error": {"code": "repo_not_found", "message": "repo not found"}},
         )
@@ -157,16 +157,16 @@ def set_webhook_secret(
     repo_id: str,
     body: WebhookSecretRequest,
     engine: ArchIntelEngine = Depends(get_engine),
-) -> WebhookSecretStatus:
+) -> WebhookSecretStatus | JSONResponse:
     """Encrypt and store a per-repo webhook secret. Requires ARCHINTEL_SECRET_KEY to be set."""
     if engine.registry.get(repo_id) is None:
-        return JSONResponse(  # type: ignore[return-value]
+        return JSONResponse(
             status_code=404,
             content={"error": {"code": "repo_not_found", "message": "repo not found"}},
         )
     master_key = engine.settings.archintel_secret_key
     if not master_key:
-        return JSONResponse(  # type: ignore[return-value]
+        return JSONResponse(
             status_code=503,
             content={"error": {
                 "code": "encryption_not_configured",
@@ -174,7 +174,7 @@ def set_webhook_secret(
             }},
         )
     if not body.secret.strip():
-        return JSONResponse(  # type: ignore[return-value]
+        return JSONResponse(
             status_code=422,
             content={"error": {"code": "invalid_secret", "message": "secret must not be empty"}},
         )

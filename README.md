@@ -8,7 +8,7 @@
 
 `Python 3.11` · `FastAPI` · `ChromaDB` · `Next.js 14` · `Chrome MV3` · `Typer CLI` · `Claude · Groq · Gemini · Ollama`
 
-**Status: ✅ all 13 phases (0–10) implemented · 183 backend + 7 CLI tests green · mypy/ruff/import-linter clean · gap-eval F1 = 1.0**
+**Status: ✅ all 13 phases (0–10) implemented · 205 backend + 7 CLI tests green · mypy/ruff/import-linter clean · gap-eval F1 = 1.0**
 
 [Quickstart](#-quickstart) · [Why it's different](#-why-its-different) · [Features](#-features) · [Architecture](#-architecture) · [Docs](#-documentation) · [Learning Guide](learning.md)
 
@@ -142,7 +142,7 @@ ArchIntel/
 │   │   ├── models/        # Pydantic models (the single data layer)
 │   │   └── engine.py      # ArchIntelEngine — the façade
 │   ├── api/               # FastAPI routes (thin; delegate to the engine)
-│   └── tests/             # 183 tests (unit + integration)
+│   └── tests/             # 205 tests (unit + integration)
 ├── web/                   # Next.js 14 app (Chat · Health · Graph · Gaps)
 ├── extension/             # Chrome MV3 (side-panel chat + PR Review)
 ├── cli/                   # Typer CLI (dual-mode: HTTP or in-process)

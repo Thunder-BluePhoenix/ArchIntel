@@ -31,7 +31,7 @@ class IntegrationStore:
         conn.row_factory = sqlite3.Row
         return conn
 
-    def set(self, name: str, token_enc: bytes) -> None:
+    def set(self, name: str, token_enc: str) -> None:
         import time
         with self._conn() as conn:
             conn.execute(
@@ -41,12 +41,16 @@ class IntegrationStore:
                 (name, token_enc, int(time.time())),
             )
 
-    def get_enc(self, name: str) -> bytes | None:
+    def get_enc(self, name: str) -> str | None:
         with self._conn() as conn:
             row = conn.execute(
                 "SELECT token_enc FROM integrations WHERE name=?", (name,)
             ).fetchone()
-        return bytes(row["token_enc"]) if row else None
+        if row is None:
+            return None
+        value = row["token_enc"]
+        # crypto.encrypt yields a base64 str; tolerate a value stored as raw bytes.
+        return value.decode() if isinstance(value, bytes) else str(value)
 
     def delete(self, name: str) -> None:
         with self._conn() as conn:

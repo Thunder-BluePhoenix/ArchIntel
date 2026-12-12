@@ -18,12 +18,12 @@ Prompts (4):  onboard_dev, review_codebase, debug_with_history, find_owners
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from archintel.mcp import prompts, resources
 from archintel.mcp.tools import health, intelligence, repos, review
 
-mcp = FastMCP(
+mcp = MCPServer(
     "archintel",
     instructions=(
         "ArchIntel gives you deep intelligence about any indexed GitHub repository. "

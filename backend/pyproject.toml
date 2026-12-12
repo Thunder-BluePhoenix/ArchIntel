@@ -20,7 +20,7 @@ dependencies = [
   "tree-sitter>=0.23,<0.24",
   "tree-sitter-javascript>=0.23,<0.24",
   "tree-sitter-typescript>=0.23,<0.24",
-  "mcp[cli]>=1.0",
+  "mcp[cli]>=2.0,<3",  # v2 API: mcp.server.mcpserver.MCPServer (was FastMCP in 1.x)
 ]
 
 [project.scripts]

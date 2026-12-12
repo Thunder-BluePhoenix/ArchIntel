@@ -22,9 +22,8 @@ _SUPPORTED = {"github", "linear"}
 _KEY_ENV = "ARCHINTEL_MASTER_KEY"
 
 
-def _master_key() -> bytes | None:
-    raw = os.environ.get(_KEY_ENV, "")
-    return raw.encode() if raw else None
+def _master_key() -> str | None:
+    return os.environ.get(_KEY_ENV) or None
 
 
 class IntegrationsStatus(BaseModel):

@@ -8,6 +8,7 @@ Chroma metadata must be flat scalars.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -185,9 +186,10 @@ class ChromaStore:
                 name=collection_name(repo_id) + "__centroid",
                 metadata={"hnsw:space": "cosine"},
             )
+            embeddings: list[Sequence[float]] = [centroid]
             centroid_col.upsert(
                 ids=["centroid"],
-                embeddings=[centroid],  # type: ignore[arg-type]  # chromadb stub too strict
+                embeddings=embeddings,
                 documents=["centroid"],
                 metadatas=[{"repo_id": repo_id}],
             )
