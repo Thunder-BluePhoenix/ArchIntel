@@ -441,9 +441,13 @@ class ArchIntelEngine:
         blast = diff_blast.blast_radius(self.graph, req.repo_id, overlay.affected_base_ids)
         base_gaps = self.gaps_store.query(req.repo_id, limit=1000).gaps
         gap_delta = diff_gapdelta.compute_gap_delta(req.repo_id, overlay, base_gaps, self.graph)
-        text, citations, provider, model, cost = diff_answer.answer_diff(
-            self.llm, self._retriever, self.meter, req.repo_id, req, overlay, blast, gap_delta,
-        )
+        if req.answer:
+            text, citations, provider, model, cost = diff_answer.answer_diff(
+                self.llm, self._retriever, self.meter, req.repo_id, req, overlay, blast,
+                gap_delta,
+            )
+        else:
+            text, citations, provider, model, cost = "", [], "", "", 0.0
         return DiffChatResponse(
             repo_id=req.repo_id, answer=text, citations=citations, diff_stats=overlay.stats,
             blast_radius=blast, gap_delta=gap_delta, provider_used=provider, model_used=model,

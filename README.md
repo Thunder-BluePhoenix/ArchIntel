@@ -8,7 +8,11 @@
 
 `Python 3.11` · `FastAPI` · `ChromaDB` · `Next.js 14` · `Chrome MV3` · `Typer CLI` · `Claude · Groq · Gemini · Ollama`
 
-**Status: ✅ all 13 phases (0–10) implemented · 232 backend + 7 CLI tests green · mypy/ruff/import-linter clean · real-repo gap precision 37% (flask/requests/httpx, [details](bench/README.md))**
+**Status: ✅ all 13 phases (0–10) implemented · 237 backend + 8 CLI tests green · mypy/ruff/import-linter clean · real-repo gap precision 37% (flask/requests/httpx, [details](bench/README.md))**
+
+<img src="docs/assets/demo.gif" alt="ArchIntel demo: index pallets/flask, open the Gaps tab (finds a flask test that can never fail), focus the call graph on render_template, then `git diff | archintel review flask --no-answer` shows the blast radius of a 2-line change" width="860">
+
+<sub>Real run on <code>pallets/flask</code>, 34 s. The top gap is a real bug in flask's own test suite (<a href="bench/upstream/flask-unraised-assertion.md">write-up</a>).</sub>
 
 [Quickstart](#-quickstart) · [Why it's different](#-why-its-different) · [Features](#-features) · [Architecture](#-architecture) · [Docs](#-documentation) · [Learning Guide](learning.md)
 
@@ -60,6 +64,7 @@ make cli
 archintel index https://github.com/pallets/flask
 archintel chat flask "How does request routing work?"
 archintel gaps flask --severity high
+git diff | archintel review flask --no-answer   # blast radius + tests + gap delta, no LLM
 ```
 
 **Fully offline?** `LLM_PROVIDER=ollama` + the local embedder = zero external calls. Full setup in the **[Operations Manual](docs/28-operations-manual.md)**.
@@ -80,7 +85,7 @@ archintel gaps flask --severity high
 
 🗺️ **Architecture graph** — interactive Cytoscape map (module + symbol level, external deps), node inspector, **natural-language "ask the graph"** queries.
 
-🔍 **Diff-aware PR review** — overlay a PR diff, compute **blast radius** + **gap delta** (introduced vs resolved), change-tagged citations. Surfaced in the Chrome extension's **PR Review** tab.
+🔍 **Diff-aware PR review** — overlay a PR diff, compute **blast radius** + **gap delta** (introduced vs resolved), change-tagged citations. Surfaced in the Chrome extension's **PR Review** tab and `archintel review` (`--no-answer` skips the LLM: deterministic and offline).
 
 🪝 **Webhook re-index** — HMAC-verified GitHub pushes auto-re-index, with coalescing.
 

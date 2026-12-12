@@ -36,13 +36,40 @@ def _kind_for(target: Chunk) -> str:
     return "instantiate" if target.type is ChunkType.CLASS else "call"
 
 
+def _shape_filter(call_name: str, caller: Chunk, candidates: list[Chunk]) -> list[Chunk]:
+    """Drop candidates the call's *shape* rules out (matching on the bare name alone links
+    `context.update(...)` — a dict method — to an unrelated view function named `update`).
+
+    - `f()` (no receiver) can't be a method: keep functions/classes.
+    - `self.f()` / `cls.f()` / `super().f()`: methods only.
+    - `obj.f()`: a method, or a module-level def only when `obj` is a name the caller
+      imported (`helpers.f()`, `flask.render_template()`).
+    """
+    if caller.language.value != "python":
+        return candidates  # JS/TS import & call shapes differ; keep name matching there
+    if "." not in call_name:
+        return [c for c in candidates if c.type is not ChunkType.METHOD]
+    receiver = call_name.rsplit(".", 1)[0]
+    methods = [c for c in candidates if c.type is ChunkType.METHOD]
+    if receiver in ("self", "cls") or receiver.startswith("super("):
+        return methods
+    root = receiver.split(".")[0]
+    imported_names: set[str] = set()
+    for imp in caller.imports:  # "import a.b" binds `a`; "from x import y" binds `y`
+        for tok in imp.replace(",", " ").split():
+            imported_names.update((tok, tok.split(".")[0]))
+    if root in imported_names:
+        return candidates
+    return methods
+
+
 def resolve_call(call_name: str, caller: Chunk, index: SymbolIndex) -> Resolution | None:
     """Resolve one call expression from `caller` to a target chunk, or None if unresolved.
 
     Resolution order (highest confidence first): recursion → same-file → unique repo-wide
     name → imported-module disambiguation. Ambiguous (>1 candidate, no disambiguation) → None.
     """
-    candidates = index.candidates(call_name)
+    candidates = _shape_filter(call_name, caller, index.candidates(call_name))
     if not candidates:
         return None
 

@@ -71,3 +71,25 @@ def test_graph_to_dot():
     assert dot.startswith("digraph archintel {")
     assert "ellipse" in dot  # external node shape
     assert "style=dashed" in dot  # external edge
+
+
+def test_blast_report_splits_library_code_from_tests():
+    from rich.console import Console
+
+    from archintel_cli.render import blast_report
+
+    resp = {
+        "diff_stats": {"files_changed": 1, "additions": 3, "deletions": 1},
+        "blast_radius": {
+            "direct_callers": ["src.pkg.templating.render_template"],
+            "indirect_callers": ["src.pkg.views.index", "tests.test_templating.test_render"],
+        },
+        "gap_delta": {"introduced": [{"title": "`x` is undocumented"}], "resolved": []},
+    }
+    con = Console(record=True, width=120)
+    con.print(blast_report(resp))
+    out = con.export_text()
+    assert "3 symbols (1 direct, 2 transitive)" in out
+    assert "code that calls it (2)" in out and "Tests that exercise it: 1" in out
+    assert "test_render" in out
+    assert "+1 introduced" in out

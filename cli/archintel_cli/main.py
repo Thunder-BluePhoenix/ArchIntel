@@ -11,6 +11,7 @@ import typer
 from archintel_cli import __version__
 from archintel_cli.client import CliError, Client, make_client, resolve_repo
 from archintel_cli.render import (
+    blast_report,
     citations_table,
     console,
     err_console,
@@ -182,6 +183,35 @@ def graph(
             print(graph_to_dot(sl))
         else:
             console.print(graph_summary(sl))
+    _run(body)
+
+
+@app.command()
+def review(
+    ctx: typer.Context,
+    repo: str = typer.Argument(...),
+    diff: str = typer.Option("-", "--diff", help="unified diff file, or - for stdin"),
+    question: str = typer.Option("What does this change affect?", "--ask"),
+    no_answer: bool = typer.Option(
+        False, "--no-answer", help="blast radius + gap delta only: no LLM call, works offline"
+    ),
+) -> None:
+    """Review a change: blast radius, tests to re-run, gaps introduced/resolved."""
+    def body() -> None:
+        if diff == "-":
+            text = sys.stdin.read()
+        else:
+            with open(diff, encoding="utf-8") as fh:
+                text = fh.read()
+        if not text.strip():
+            raise CliError("empty diff (pipe `git diff` in, or pass --diff FILE)")
+        client = _client(ctx)
+        rid = resolve_repo(client, repo)
+        resp = client.review(rid, text, question, answer=not no_answer)
+        console.print(blast_report(resp))
+        if resp.get("answer"):
+            console.print()
+            console.print(resp["answer"])
     _run(body)
 
 

@@ -27,6 +27,7 @@ class Client(Protocol):
     def chat(self, repo_id: str, message: str, on_token: TokenCb) -> dict: ...
     def gaps(self, repo_id: str, family: str | None, severity: str | None, limit: int) -> dict: ...
     def graph(self, repo_id: str, level: str, focus: str | None, depth: int) -> dict: ...
+    def review(self, repo_id: str, diff: str, question: str, answer: bool) -> dict: ...
     def close(self) -> None: ...
 
 
@@ -92,6 +93,12 @@ class LocalClient:
         return self._engine.graph_slice(
             repo_id, level=level, focus=focus, depth=depth
         ).model_dump()
+
+    def review(self, repo_id: str, diff: str, question: str, answer: bool) -> dict:
+        from archintel.core.models.diff import DiffChatRequest
+
+        req = DiffChatRequest(repo_id=repo_id, message=question, diff=diff, answer=answer)
+        return self._engine.diff_chat(req).model_dump(mode="json")
 
     def close(self) -> None:  # nothing to close
         pass
@@ -184,6 +191,11 @@ class ApiClient:
         if focus:
             params["focus"] = focus
         return self._get(f"/repo-graph/{repo_id}", params=params)
+
+    def review(self, repo_id: str, diff: str, question: str, answer: bool) -> dict:
+        body = {"repo_id": repo_id, "message": question, "diff": diff, "answer": answer,
+                "stream": False}
+        return self._post("/diff-chat", body)
 
     def close(self) -> None:
         self._http.close()

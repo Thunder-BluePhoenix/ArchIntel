@@ -53,6 +53,9 @@ class DiffChatRequest(BaseModel):
     pr_url: str | None = None
     top_k: int = 12
     stream: bool = False
+    # False → skip the LLM: return only the deterministic blast radius + gap delta
+    # (works offline, costs nothing; `answer` comes back empty).
+    answer: bool = True
 
 
 class DiffChatResponse(BaseModel):

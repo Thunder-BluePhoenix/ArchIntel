@@ -21,6 +21,11 @@ class FileDiff:
     is_deleted: bool = False
     added_lines: set[int] = field(default_factory=set)    # new-side line numbers
     removed_lines: set[int] = field(default_factory=set)   # old-side line numbers
+    # Where each run of added lines lands in the OLD file: (old line it follows, whether the
+    # run's first non-blank line is indented). A pure insertion removes nothing, so without
+    # this the base symbol it lands inside would never be seen as changed. Judging a run by
+    # its first line keeps a new top-level `def` (indented body) from blaming its neighbour.
+    insertions: list[tuple[int, bool]] = field(default_factory=list)
 
     @property
     def additions(self) -> int:
@@ -40,6 +45,7 @@ def parse_unified_diff(text: str) -> list[FileDiff]:
     files: list[FileDiff] = []
     cur: FileDiff | None = None
     old_ln = new_ln = 0
+    run_at, run_decided = -1, False  # current run of '+' lines (see FileDiff.insertions)
 
     for raw in text.splitlines():
         m = _DIFF_GIT_RE.match(raw)
@@ -61,12 +67,22 @@ def parse_unified_diff(text: str) -> list[FileDiff]:
         if hm:
             old_ln = int(hm.group(1))
             new_ln = int(hm.group(3))
+            if hm.group(2) == "0":  # `-N,0`: nothing removed, insertion goes *after* line N
+                old_ln += 1
             continue
         if not raw:
             continue
         tag = raw[0]
+        if tag != "+":
+            run_at = -1
         if tag == "+":
             cur.added_lines.add(new_ln)
+            body = raw[1:]
+            if run_at != old_ln - 1:          # a new run of insertions starts here
+                run_at, run_decided = old_ln - 1, False
+            if not run_decided and body.strip():
+                cur.insertions.append((run_at, body[:1] in (" ", "\t")))
+                run_decided = True
             new_ln += 1
         elif tag == "-":
             cur.removed_lines.add(old_ln)

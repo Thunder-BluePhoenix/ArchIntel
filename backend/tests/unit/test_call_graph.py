@@ -108,3 +108,32 @@ def test_centrality_normalized_to_hub():
     # hub has the most edges → highest centrality (1.0 after normalization)
     assert data.metrics["m.hub"].centrality == 1.0
     assert data.metrics["m.hub"].in_degree == 4
+
+
+# ── call shape (found while recording the README demo: `context.update(...)` was linked to
+#    an unrelated view function `blog.update`, inflating a flask blast radius) ──
+def test_method_call_on_object_does_not_resolve_to_free_function():
+    caller = mk("update_ctx", file="app.py", symbol_path="app.Flask.update_ctx",
+                ctype=ChunkType.METHOD, calls=["context.update"])
+    view = mk("update", file="examples/blog.py", symbol_path="examples.blog.update")
+    idx = SymbolIndex.build([caller, view])
+    assert resolve_call("context.update", caller, idx) is None
+
+
+def test_module_attribute_call_resolves_when_module_imported():
+    caller = mk("run", file="cli.py", symbol_path="cli.run", calls=["helpers.get_root_path"],
+                imports=["from . import helpers"])
+    fn = mk("get_root_path", file="helpers.py", symbol_path="helpers.get_root_path")
+    idx = SymbolIndex.build([caller, fn])
+    res = resolve_call("helpers.get_root_path", caller, idx)
+    assert res is not None and res.target_id == "helpers.get_root_path"
+
+
+def test_self_call_resolves_to_method_and_bare_call_never_does():
+    caller = mk("dispatch", file="app.py", symbol_path="app.App.dispatch",
+                ctype=ChunkType.METHOD, calls=["self.finalize", "finalize"])
+    meth = mk("finalize", file="app.py", symbol_path="app.App.finalize", ctype=ChunkType.METHOD)
+    idx = SymbolIndex.build([caller, meth])
+    res = resolve_call("self.finalize", caller, idx)
+    assert res is not None and res.target_id == "app.App.finalize"
+    assert resolve_call("finalize", caller, idx) is None

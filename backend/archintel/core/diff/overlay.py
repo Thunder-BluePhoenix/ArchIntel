@@ -76,6 +76,7 @@ def build_overlay(
         affected = [
             n for n in base_chunks
             if _overlaps(n["start_line"], n["end_line"], fd.removed_lines)
+            or _inserted_into(n["start_line"], n["end_line"], fd.insertions)
         ]
 
         head_chunks = chunk_source(repo_id, fd.path, head_files.get(fd.path, ""))
@@ -103,3 +104,12 @@ def build_overlay(
                     file=fd.path, base_chunk_id=n["chunk_id"],
                 ))
     return Overlay(changes=changes, stats=stats)
+
+
+def _inserted_into(start: int, end: int, insertions: list[tuple[int, bool]]) -> bool:
+    """True if an added line lands inside the base symbol [start, end]: strictly between two
+    of its lines, or right after its last line while indented (still part of the body)."""
+    for after, indented in insertions:
+        if start <= after < end or (after == end and indented):
+            return True
+    return False

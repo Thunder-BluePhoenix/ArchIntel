@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from rich.console import Console
+from rich.console import Console, Group
 from rich.table import Table
 
 console = Console()
@@ -83,3 +83,52 @@ def graph_to_dot(slice_: dict) -> str:
         lines.append(f'  "{e["source"]}" -> "{e["target"]}" [style={style}];')
     lines.append("}")
     return "\n".join(lines)
+
+
+def _is_test_symbol(symbol_path: str) -> bool:
+    return any(seg == "tests" or seg.startswith("test_") for seg in symbol_path.split("."))
+
+
+def _test_name(symbol_path: str) -> str:
+    """The `test_*` function a caller belongs to (not a helper nested inside it)."""
+    segs = symbol_path.split(".")
+    return next((s for s in reversed(segs) if s.startswith("test_")), segs[-1])
+
+
+def blast_report(resp: dict, show: int = 8) -> Group:
+    """Blast radius of a change, split into library code vs the tests that exercise it."""
+    st = resp.get("diff_stats", {})
+    br = resp.get("blast_radius", {})
+    callers = [*br.get("direct_callers", []), *br.get("indirect_callers", [])]
+    direct = set(br.get("direct_callers", []))
+    # direct callers first, then the package itself, then examples/scripts
+    lib = sorted((c for c in callers if not _is_test_symbol(c)),
+                 key=lambda c: (c not in direct, not c.startswith(("src.", c.split(".")[0] + "."))
+                                or c.startswith(("examples.", "docs.", "scripts.")), c))
+    tests = sorted({_test_name(c) for c in callers if _is_test_symbol(c)},
+                   key=lambda n: (not n.startswith("test_"), n))
+    out: list = [
+        (f"[bold]{st.get('files_changed', 0)} file(s)[/] changed "
+         f"([green]+{st.get('additions', 0)}[/] [red]-{st.get('deletions', 0)}[/])"),
+        (f"[bold]Blast radius:[/] {len(callers)} symbols "
+         f"({len(direct)} direct, {len(callers) - len(direct)} transitive)"),
+    ]
+    t = Table(show_header=True, box=None, pad_edge=False)
+    t.add_column("", width=2)
+    t.add_column(f"code that calls it ({len(lib)})", style="cyan")
+    for c in lib[:show]:
+        t.add_row("[yellow]●[/]" if c in direct else "[dim]○[/]", c)
+    if len(lib) > show:
+        t.add_row("", f"[dim]… {len(lib) - show} more[/]")
+    out.append(t)
+    out.append(f"[bold]Tests that exercise it:[/] {len(tests)}"
+               + (f"  [dim](e.g. {', '.join(tests[:3])})[/]" if tests else ""))
+    gd = resp.get("gap_delta", {})
+    intro, resolved = gd.get("introduced", []), gd.get("resolved", [])
+    if intro or resolved:
+        out.append(f"[bold]Gap delta:[/] [red]+{len(intro)} introduced[/]  "
+                   f"[green]-{len(resolved)} resolved[/]")
+        out.extend(f"  [red]+[/] {g['title']}" for g in intro[:show])
+    else:
+        out.append("[bold]Gap delta:[/] no gaps introduced or resolved")
+    return Group(*out)

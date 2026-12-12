@@ -123,3 +123,28 @@ def test_decide_push_gating():
     # branch deletion (after = all zeros)
     deleted = decide_push({**payload, "after": "0" * 40}, lambda u, b: True, lambda u: "main")
     assert not deleted.should_reindex
+
+
+# ── pure insertions (found while recording the README demo) ──
+_FN = "def _render(ctx):\n    rv = render()\n    send()\n    return rv\n"
+
+
+def _overlay_for(diff_text: str):
+    from archintel.core.diff.overlay import build_overlay
+    from archintel.core.diff.parser import parse_unified_diff
+
+    nodes = [{"chunk_id": "c1", "symbol_path": "m._render", "name": "_render",
+              "file": "m.py", "start_line": 1, "end_line": 4}]
+    return build_overlay("r", parse_unified_diff(diff_text), nodes, {})
+
+
+def test_pure_insertion_inside_function_marks_it_changed():
+    diff = ("diff --git a/m.py b/m.py\n--- a/m.py\n+++ b/m.py\n@@ -2,2 +2,4 @@\n"
+            "     rv = render()\n+    if strip:\n+        rv = rv.strip()\n     send()\n")
+    assert _overlay_for(diff).affected_base_ids == ["c1"]
+
+
+def test_new_top_level_function_after_another_does_not_blame_it():
+    diff = ("diff --git a/m.py b/m.py\n--- a/m.py\n+++ b/m.py\n@@ -4,0 +5,4 @@\n"
+            "+\n+\n+def other():\n+    return 2\n")
+    assert _overlay_for(diff).affected_base_ids == []
