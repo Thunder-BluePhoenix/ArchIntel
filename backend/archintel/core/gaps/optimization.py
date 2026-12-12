@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from archintel.core.gaps.base import GapContext, RawGap
+from archintel.core.gaps.base import GapContext, RawGap, is_library_code
 from archintel.core.models.chunk import ChunkType
 from archintel.core.models.gap import GapFamily, GapType
 
@@ -178,18 +178,43 @@ def _no_timeout(code_snippet: str) -> bool:
     return not _TIMEOUT_PRESENT_RE.search(code_snippet)
 
 
+_HASH_OK_RE = re.compile(r"hmac|usedforsecurity\s*=\s*False|digest_method|etag|cache", re.I)
+
+
+def _reraises(code: str, pos: int) -> bool:
+    """Does the `except:` block starting at `pos` end in a bare `raise`?"""
+    indent = None
+    for ln in code[pos:].splitlines()[1:]:
+        if not ln.strip():
+            continue
+        cur = len(ln) - len(ln.lstrip())
+        if indent is None:
+            indent = cur
+        elif cur < indent:
+            break
+        if ln.strip() == "raise" or ln.strip().startswith("raise "):
+            return True
+    return False
+
+
 class SecurityPatternDetector:
     name = "optimization.security_pattern"
     family = GapFamily.OPTIMIZATION
-    version = 1
+    version = 2
 
     def detect(self, ctx: GapContext) -> list[RawGap]:
         out: list[RawGap] = []
         for c in ctx.chunks:
+            if not is_library_code(c):
+                continue  # docs examples and test fixtures aren't shipped code
             for pattern_name, rx, title_tmpl, suggestion in _SEC_PATTERNS:
                 m = rx.search(c.code)
                 if not m:
                     continue
+                if pattern_name == "bare_except" and _reraises(c.code, m.end()):
+                    continue  # `except: ...; raise` is cleanup, not swallowing
+                if pattern_name == "weak_hash" and _HASH_OK_RE.search(c.code):
+                    continue  # HMAC / non-security digest — not a weak-crypto use
                 if pattern_name == "no_timeout_http":
                     # Only flag if the matching call segment has no timeout=
                     call_segment = c.code[max(0, m.start() - 10): m.end() + 100]

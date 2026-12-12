@@ -17,7 +17,7 @@ from archintel.core.models.gap import GapType, Severity
 
 
 def mk(name, *, ctype=ChunkType.FUNCTION, exported=True, has_test=False, doc=None,
-       called_by=None, calls_out=None, code="def f(): ...", signature="()",
+       called_by=None, calls_out=None, code="def f():\n    return 1", signature="()",
        external_calls=None, entrypoint=False, ctype_doc_file="m.py", ts=None) -> Chunk:
     sp = f"m.{name}"
     return Chunk(
@@ -93,7 +93,9 @@ def test_scorer_and_severity_monotonic():
     assert bucket_severity(0.1) is Severity.INFO
 
 
-def test_runner_dedupes_and_ranks():
+def test_runner_dedupes_and_ranks(monkeypatch):
+    # exercises `untested`, which is experimental (off by default) since the v2 benchmark
+    monkeypatch.setenv("GAP_EXPERIMENTAL_DETECTORS", "1")
     chunks = [
         mk("untested_hub", has_test=False, called_by=["x", "y", "z"]),
         mk("documented_tested", has_test=True, doc="Real docstring here."),

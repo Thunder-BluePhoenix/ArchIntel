@@ -81,7 +81,9 @@ def test_blast_radius_walks_callers(tmp_path):
     assert "m.caller" in br.untested_callers  # no has_test
 
 
-def test_gap_delta_introduces_untested_for_added(tmp_path):
+def test_gap_delta_introduces_untested_for_added(tmp_path, monkeypatch):
+    # exercises `untested`, which is experimental (off by default) since the v2 benchmark
+    monkeypatch.setenv("GAP_EXPERIMENTAL_DETECTORS", "1")
     store = GraphStore(str(tmp_path / "g.db"))
     # diff adds a brand-new exported function → should introduce an `untested` gap
     files = parse_unified_diff(SAMPLE_DIFF)

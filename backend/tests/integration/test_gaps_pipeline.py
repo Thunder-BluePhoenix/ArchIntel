@@ -8,7 +8,11 @@ from archintel.core.engine import ArchIntelEngine, RepoNotFoundError
 from archintel.core.models.gap import GapType
 
 
-def test_index_detects_gaps_and_engine_serves_them(engine: ArchIntelEngine, sample_repo):
+def test_index_detects_gaps_and_engine_serves_them(
+    engine: ArchIntelEngine, sample_repo, monkeypatch
+):
+    # exercises `untested`, which is experimental (off by default) since the v2 benchmark
+    monkeypatch.setenv("GAP_EXPERIMENTAL_DETECTORS", "1")
     rec = engine.index(str(sample_repo))
     # the sample repo HAS a test for verify_token but routing.py functions are untested
     page = engine.gaps(rec.repo_id)

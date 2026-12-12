@@ -8,7 +8,7 @@
 
 `Python 3.11` · `FastAPI` · `ChromaDB` · `Next.js 14` · `Chrome MV3` · `Typer CLI` · `Claude · Groq · Gemini · Ollama`
 
-**Status: ✅ all 13 phases (0–10) implemented · 183 backend + 7 CLI tests green · mypy/ruff/import-linter clean · gap-eval F1 = 1.0**
+**Status: ✅ all 13 phases (0–10) implemented · 232 backend + 7 CLI tests green · mypy/ruff/import-linter clean · real-repo gap precision 37% (flask/requests/httpx, [details](bench/README.md))**
 
 [Quickstart](#-quickstart) · [Why it's different](#-why-its-different) · [Features](#-features) · [Architecture](#-architecture) · [Docs](#-documentation) · [Learning Guide](learning.md)
 
@@ -72,7 +72,7 @@ archintel gaps flask --severity high
 
 🕸️ **Call graph** — symbols → resolver → builder → store; traversal expands retrieval; centrality + test coverage per node.
 
-🕳️ **Gap detection (negative retrieval)** — three families, ten detectors: coverage (untested/undocumented/orphan/no-error-handling), consistency (docstring/doc/test/contract drift), staleness (doc/neighborhood/test). Scored, severity-bucketed, eval'd at **P/R/F1 = 1.0** on a seeded fixture.
+🕳️ **Gap detection (negative retrieval)** — three families, ten detectors: coverage (untested/undocumented/orphan/no-error-handling), consistency (docstring/doc/test/contract drift), staleness (doc/neighborhood/test). Scored and severity-bucketed. Seeded-fixture eval: P/R/F1 = 1.0, which only shows the detectors fire on planted gaps. On real code (flask, requests, httpx) the default detector set measures **37% precision** (95% CI 19–59%), up from 3% at v1. Noisy heuristics (`untested` via static reachability, regex security patterns, N+1, ...) are opt-in via `GAP_EXPERIMENTAL_DETECTORS=1`. See [bench/README.md](bench/README.md).
 
 💬 **Grounded chat** — streaming, citation cards (`file:line`, `via=vector|graph|gap`), gap-aware injection + caller halo.
 

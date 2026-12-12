@@ -1,0 +1,6 @@
+type,total
+security_pattern,4
+shadow_import,1
+undocumented,75
+untested,32
+unused_import,1

@@ -213,14 +213,26 @@ class PythonChunker:
 
     @staticmethod
     def _class_header_segment(lines: list[str], node: ast.ClassDef) -> str:
-        """Class header through its docstring + simple class-level assignments (no methods)."""
+        """Class header through its docstring + every non-method body item.
+
+        Methods get their own chunks. Everything else in the body (class-level assignments,
+        nested classes) is kept here, including items that come *after* the first method;
+        otherwise that code would appear in no chunk at all and be invisible to retrieval
+        and to the gap detectors (e.g. an import used only by a nested class).
+        """
         end = node.lineno
+        trailing: list[str] = []
+        seen_method = False
         for item in node.body:
             if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                break
-            end = _end_line(item)
+                seen_method = True
+                continue
+            if not seen_method:
+                end = _end_line(item)
+            else:
+                trailing.append("\n".join(lines[_decorator_start(item) - 1 : _end_line(item)]))
         start = _decorator_start(node)
-        return "\n".join(lines[start - 1 : end])
+        return "\n".join([*lines[start - 1 : end], *trailing])
 
 
 # ── module-level helpers ──

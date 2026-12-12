@@ -1,0 +1,6 @@
+type,total
+always_passing_test,1
+security_pattern,1
+undocumented,48
+untested,56
+unused_import,1

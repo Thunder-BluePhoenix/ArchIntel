@@ -14,7 +14,9 @@ def _git(path: Path, *args: str) -> str:
                           check=True).stdout.strip()
 
 
-def test_diff_chat_blast_and_gap_delta(engine: ArchIntelEngine, tmp_path: Path):
+def test_diff_chat_blast_and_gap_delta(engine: ArchIntelEngine, tmp_path: Path, monkeypatch):
+    # exercises `untested`, which is experimental (off by default) since the v2 benchmark
+    monkeypatch.setenv("GAP_EXPERIMENTAL_DETECTORS", "1")
     repo = tmp_path / "demo"
     repo.mkdir()
     _git(repo, "init", "-q")

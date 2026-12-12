@@ -186,25 +186,36 @@ _ENV_GET_RE = re.compile(
 _ENV_DOC_RE = re.compile(r'[A-Z_][A-Z0-9_]{2,}')
 
 
+# The code writes it itself (`os.environ["X"] = ...`) → internal handoff, not user config.
+_ENV_SET_RE = re.compile(r'os\.environ\s*\[\s*["\']([A-Z_][A-Z0-9_]+)["\']\s*\]\s*=(?!=)'
+                         r'|os\.environ\.setdefault\(\s*["\']([A-Z_][A-Z0-9_]+)')
+_PLATFORM_ENV = frozenset({"PATH", "HOME", "USER", "SHELL", "TERM", "LANG", "TMPDIR", "TEMP",
+                           "TMP", "CI", "PWD", "EDITOR", "DEBUG", "NO_COLOR", "TZ"})
+
+
 class EnvVarUndocumentedDetector:
     name = "infrastructure.env_var_undocumented"
     family = GapFamily.INFRASTRUCTURE
-    version = 1
+    version = 2
 
     def detect(self, ctx: GapContext) -> list[RawGap]:
         """Flag os.getenv() calls for vars that don't appear in any .env / config doc chunk."""
         # Collect all var names from doc/config chunks (env files, README, config.py)
         documented: set[str] = set()
+        set_in_code: set[str] = set()
         for c in ctx.chunks:
             if c.type == ChunkType.DOC or "config" in c.file.lower() or ".env" in c.file:
                 documented.update(_ENV_DOC_RE.findall(c.code))
+            set_in_code.update(m.group(1) or m.group(2) for m in _ENV_SET_RE.finditer(c.code))
 
         out: list[RawGap] = []
         seen_vars: set[str] = set()
         for c in ctx.chunks:
             for m in _ENV_GET_RE.finditer(c.code):
                 var_name = m.group(1)
-                if var_name in seen_vars or var_name in documented:
+                if (var_name in seen_vars or var_name in documented
+                        or var_name in set_in_code or var_name in _PLATFORM_ENV
+                        or var_name.startswith(("PYTHON", "PIP_", "VIRTUAL_ENV"))):
                     continue
                 seen_vars.add(var_name)
                 out.append(RawGap(

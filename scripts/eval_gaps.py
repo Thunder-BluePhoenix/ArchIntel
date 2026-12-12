@@ -41,6 +41,8 @@ def run_eval(repo_path: Path, seeds_path: Path, tmp_dir: Path) -> dict:
     import os
 
     os.environ.update(
+        # capability eval: score every detector, incl. experimental ones (off in prod)
+        GAP_EXPERIMENTAL_DETECTORS="1",
         CHROMA_PERSIST_DIR=str(tmp_dir / "chroma"),
         SQLITE_PATH=str(tmp_dir / "ai.db"),
         REPO_CACHE_DIR=str(tmp_dir / "repos"),
@@ -70,10 +72,18 @@ def run_eval(repo_path: Path, seeds_path: Path, tmp_dir: Path) -> dict:
     seeds_raw = json.loads(seeds_path.read_text())["seeds"]
     seed_keys: set[tuple[str, str]] = {(s["type"], s["symbol"]) for s in seeds_raw}
 
+    # Only gap types that have seeds are scorable: the fixture says nothing about whether a
+    # finding of an unseeded type is right. Those are listed as `unscored`, not hidden.
+    seeded_types = {t for t, _ in seed_keys}
+    unscored = sorted(k for k in detected if k[0] not in seeded_types)
+    detected = {k for k in detected if k[0] in seeded_types}
     overall = _prf(detected, seed_keys)
     # per-detector: score each detector's detections against the seeds of its types.
     per_detector: dict[str, dict] = {}
     for det, dets in sorted(detected_by_detector.items()):
+        dets = {k for k in dets if k[0] in seeded_types}
+        if not dets:
+            continue
         types = {t for t, _ in dets}
         relevant_seeds = {k for k in seed_keys if k[0] in types}
         per_detector[det] = _prf(dets, relevant_seeds)
@@ -87,6 +97,7 @@ def run_eval(repo_path: Path, seeds_path: Path, tmp_dir: Path) -> dict:
         "per_detector": per_detector,
         "missed": sorted(seed_keys - detected),
         "false_positives": sorted(detected - seed_keys),
+        "unscored": unscored,
     }
 
 
@@ -118,6 +129,8 @@ def print_report(result: dict) -> None:
         print("missed seeds:", result["missed"])
     if result["false_positives"]:
         print("false positives:", result["false_positives"])
+    if result.get("unscored"):
+        print("unscored (no seeds of this type):", result["unscored"])
 
 
 def main(argv: list[str] | None = None) -> int:
