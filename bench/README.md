@@ -49,7 +49,8 @@ Per detector (v4): `always_passing_test` 1/1, `undocumented` 6/18, `unused_impor
 ### Real findings worth acting on
 
 - **flask** `tests/test_helpers.py::TestNoImports::test_name_with_import_error` builds
-  `AssertionError(...)` without `raise`, so the test can never fail.
+  `AssertionError(...)` without `raise`, so the test can never fail. Upstream issue/PR draft:
+  [upstream/flask-unraised-assertion.md](upstream/flask-unraised-assertion.md).
 - **flask** `cli.locate_app`, `sansio.scaffold.setupmethod`,
   `SecureCookieSessionInterface.get_signing_serializer` have no docstring.
 - **requests** `utils.super_len`, `RequestEncodingMixin`, `RequestHooksMixin` have no docstring.
